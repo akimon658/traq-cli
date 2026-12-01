@@ -6,12 +6,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/99designs/keyring"
+	"github.com/zalando/go-keyring"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
 )
 
-//go:generate go tool mockgen -destination=mock_keyring.go -package=credential github.com/99designs/keyring Keyring
+//go:generate go tool mockgen -destination=mock_keyring.go -package=credential github.com/zalando/go-keyring Keyring
 
 const (
 	storeService = "traq-cli"
@@ -21,35 +21,38 @@ const (
 	storeSourceFile     = "file"
 )
 
-var storeBackends = []keyring.BackendType{
-	keyring.KeychainBackend,
-	keyring.SecretServiceBackend,
-	keyring.KWalletBackend,
-	keyring.KeyCtlBackend,
-	keyring.WinCredBackend,
-}
-
 const (
 	credentialsDirPerm  = 0o700
 	credentialsFilePerm = 0o600
 )
 
+type osKeyring struct{}
+
+func (osKeyring) Set(service, user, password string) error {
+	return keyring.Set(service, user, password)
+}
+
+func (osKeyring) Get(service, user string) (string, error) {
+	return keyring.Get(service, user)
+}
+
+func (osKeyring) Delete(service, user string) error {
+	return keyring.Delete(service, user)
+}
+
+func (osKeyring) DeleteAll(service string) error {
+	return keyring.DeleteAll(service)
+}
+
 func NewDefaultStore() auth.Store {
 	return defaultStore{
-		openKeyring:   openDefaultKeyring,
+		keyring:       osKeyring{},
 		userConfigDir: os.UserConfigDir,
 	}
 }
 
-func openDefaultKeyring() (keyring.Keyring, error) {
-	return keyring.Open(keyring.Config{
-		ServiceName:     storeService,
-		AllowedBackends: storeBackends,
-	})
-}
-
 type defaultStore struct {
-	openKeyring   func() (keyring.Keyring, error)
+	keyring       keyring.Keyring
 	userConfigDir func() (string, error)
 }
 
@@ -61,16 +64,29 @@ func (s defaultStore) filePath() (string, error) {
 	return filepath.Join(dir, "traq-cli", "credentials"), nil
 }
 
+func parseToken(data []byte) (auth.Token, error) {
+	var t auth.Token
+	if err := json.Unmarshal(data, &t); err != nil {
+		return auth.Token{}, err
+	}
+	if t.AccessToken == "" {
+		return auth.Token{}, errors.New(
+			"stored credentials are broken; run 'traq auth login' again",
+		)
+	}
+	return t, nil
+}
+
 func (s defaultStore) Save(t auth.Token) (string, error) {
 	data, err := json.Marshal(t)
 	if err != nil {
 		return "", err
 	}
-	if venue := s.saveKeyring(data); venue != "" {
+	if err := s.keyring.Set(storeService, storeItem, string(data)); err == nil {
 		if path, ferr := s.filePath(); ferr == nil {
 			_ = os.Remove(path)
 		}
-		return venue, nil
+		return storeSourceKeychain, nil
 	}
 	path, err := s.filePath()
 	if err != nil {
@@ -87,23 +103,12 @@ func (s defaultStore) Save(t auth.Token) (string, error) {
 
 func (s defaultStore) Load() (auth.Token, string, bool, error) {
 	var zero auth.Token
-	if r, err := s.openKeyring(); err == nil {
-		item, e := r.Get(storeItem)
-		if e == nil {
-			var t auth.Token
-			if err := json.Unmarshal(item.Data, &t); err != nil {
-				return zero, "", false, err
-			}
-			if t.AccessToken == "" {
-				return zero, "", false, errors.New(
-					"stored credentials are broken; run 'traq auth login' again",
-				)
-			}
-			return t, storeSourceKeychain, true, nil
+	if raw, err := s.keyring.Get(storeService, storeItem); err == nil {
+		t, perr := parseToken([]byte(raw))
+		if perr != nil {
+			return zero, "", false, perr
 		}
-		if !errors.Is(e, keyring.ErrKeyNotFound) && !errors.Is(e, keyring.ErrNoAvailImpl) {
-			return zero, "", false, e
-		}
+		return t, storeSourceKeychain, true, nil
 	}
 	path, err := s.filePath()
 	if err != nil {
@@ -116,14 +121,9 @@ func (s defaultStore) Load() (auth.Token, string, bool, error) {
 		}
 		return zero, "", false, err
 	}
-	var t auth.Token
-	if err := json.Unmarshal(data, &t); err != nil {
+	t, err := parseToken(data)
+	if err != nil {
 		return zero, "", false, err
-	}
-	if t.AccessToken == "" {
-		return zero, "", false, errors.New(
-			"stored credentials are broken; run 'traq auth login' again",
-		)
 	}
 	return t, storeSourceFile, true, nil
 }
@@ -131,35 +131,24 @@ func (s defaultStore) Load() (auth.Token, string, bool, error) {
 func (s defaultStore) Delete() (bool, error) {
 	found := false
 	var keyringErr error
-	if r, err := s.openKeyring(); err == nil {
-		if _, e := r.Get(storeItem); e == nil {
-			found = true
-		}
-		if rerr := r.Remove(storeItem); rerr != nil && !errors.Is(rerr, keyring.ErrKeyNotFound) {
-			keyringErr = rerr
-		}
+	switch rerr := s.keyring.Delete(storeService, storeItem); {
+	case rerr == nil:
+		found = true
+	case errors.Is(rerr, keyring.ErrNotFound), errors.Is(rerr, keyring.ErrUnsupportedPlatform):
+	default:
+		keyringErr = rerr
 	}
 	path, err := s.filePath()
 	if err != nil {
 		return found, errors.Join(keyringErr, err)
 	}
-	if _, serr := os.Stat(path); serr == nil {
-		found = true
-	}
 	var fileErr error
-	if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+	switch rerr := os.Remove(path); {
+	case rerr == nil:
+		found = true
+	case errors.Is(rerr, os.ErrNotExist):
+	default:
 		fileErr = rerr
 	}
 	return found, errors.Join(keyringErr, fileErr)
-}
-
-func (s defaultStore) saveKeyring(data []byte) string {
-	r, err := s.openKeyring()
-	if err != nil {
-		return ""
-	}
-	if err := r.Set(keyring.Item{Key: storeItem, Data: data}); err != nil {
-		return ""
-	}
-	return storeSourceKeychain
 }

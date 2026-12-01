@@ -7,21 +7,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/99designs/keyring"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zalando/go-keyring"
 	"go.uber.org/mock/gomock"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
 )
 
-func testStore(t *testing.T, kr keyring.Keyring, openErr error) defaultStore {
+func testStore(t *testing.T, kr keyring.Keyring) defaultStore {
 	t.Helper()
 	dir := t.TempDir()
 	return defaultStore{
-		openKeyring: func() (keyring.Keyring, error) {
-			return kr, openErr
-		},
+		keyring: kr,
 		userConfigDir: func() (string, error) {
 			return dir, nil
 		},
@@ -103,33 +101,37 @@ func TestDefaultStore(t *testing.T) {
 	t.Run("round trip via keyring", func(t *testing.T) {
 		t.Parallel()
 		kr := NewMockKeyring(gomock.NewController(t))
-		var stored []byte
-		setItem := func(item keyring.Item) error {
-			stored = item.Data
+		var stored string
+		var exists bool
+		setItem := func(_, _, data string) error {
+			stored = data
+			exists = true
 			return nil
 		}
-		getItem := func(string) (keyring.Item, error) {
-			if stored == nil {
-				return keyring.Item{}, keyring.ErrKeyNotFound
+		getItem := func(_, _ string) (string, error) {
+			if !exists {
+				return "", keyring.ErrNotFound
 			}
-			return keyring.Item{Key: storeItem, Data: stored}, nil
+			return stored, nil
 		}
-		removeItem := func(string) error {
-			stored = nil
+		deleteItem := func(_, _ string) error {
+			if !exists {
+				return keyring.ErrNotFound
+			}
+			stored = ""
+			exists = false
 			return nil
 		}
 		gomock.InOrder(
-			kr.EXPECT().Set(gomock.Any()).DoAndReturn(setItem).Times(1),
-			kr.EXPECT().Get(storeItem).DoAndReturn(getItem).Times(1),
-			kr.EXPECT().Set(gomock.Any()).DoAndReturn(setItem).Times(1),
-			kr.EXPECT().Get(storeItem).DoAndReturn(getItem).Times(1),
-			kr.EXPECT().Get(storeItem).DoAndReturn(getItem).Times(1),
-			kr.EXPECT().Remove(storeItem).DoAndReturn(removeItem).Times(1),
-			kr.EXPECT().Get(storeItem).DoAndReturn(getItem).Times(1),
-			kr.EXPECT().Get(storeItem).DoAndReturn(getItem).Times(1),
-			kr.EXPECT().Remove(storeItem).DoAndReturn(removeItem).Times(1),
+			kr.EXPECT().Set(storeService, storeItem, gomock.Any()).DoAndReturn(setItem).Times(1),
+			kr.EXPECT().Get(storeService, storeItem).DoAndReturn(getItem).Times(1),
+			kr.EXPECT().Set(storeService, storeItem, gomock.Any()).DoAndReturn(setItem).Times(1),
+			kr.EXPECT().Get(storeService, storeItem).DoAndReturn(getItem).Times(1),
+			kr.EXPECT().Delete(storeService, storeItem).DoAndReturn(deleteItem).Times(1),
+			kr.EXPECT().Get(storeService, storeItem).DoAndReturn(getItem).Times(1),
+			kr.EXPECT().Delete(storeService, storeItem).DoAndReturn(deleteItem).Times(1),
 		)
-		s := testStore(t, kr, nil)
+		s := testStore(t, kr)
 		path, err := s.filePath()
 		require.NoError(t, err)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
@@ -142,7 +144,20 @@ func TestDefaultStore(t *testing.T) {
 
 	t.Run("file fallback", func(t *testing.T) {
 		t.Parallel()
-		s := testStore(t, nil, keyring.ErrNoAvailImpl)
+		kr := NewMockKeyring(gomock.NewController(t))
+		kr.EXPECT().
+			Set(storeService, storeItem, gomock.Any()).
+			Return(keyring.ErrUnsupportedPlatform).
+			AnyTimes()
+		kr.EXPECT().
+			Get(storeService, storeItem).
+			Return("", keyring.ErrUnsupportedPlatform).
+			AnyTimes()
+		kr.EXPECT().
+			Delete(storeService, storeItem).
+			Return(keyring.ErrUnsupportedPlatform).
+			AnyTimes()
+		s := testStore(t, kr)
 		assertRoundTrip(t, s, storeSourceFile, func(t *testing.T) {
 			path, err := s.filePath()
 			require.NoError(t, err)
@@ -161,11 +176,10 @@ func TestDefaultStore(t *testing.T) {
 		t.Parallel()
 		kr := NewMockKeyring(gomock.NewController(t))
 		gomock.InOrder(
-			kr.EXPECT().Get(storeItem).Return(keyring.Item{}, keyring.ErrKeyNotFound).Times(1),
-			kr.EXPECT().Get(storeItem).Return(keyring.Item{}, keyring.ErrKeyNotFound).Times(1),
-			kr.EXPECT().Remove(storeItem).Return(nil).Times(1),
+			kr.EXPECT().Get(storeService, storeItem).Return("", keyring.ErrNotFound).Times(1),
+			kr.EXPECT().Delete(storeService, storeItem).Return(keyring.ErrNotFound).Times(1),
 		)
-		s := testStore(t, kr, nil)
+		s := testStore(t, kr)
 		_, _, found, err := s.Load()
 		require.NoError(t, err)
 		assert.False(t, found, "found = true, want false when nothing is stored")
@@ -174,9 +188,38 @@ func TestDefaultStore(t *testing.T) {
 		assert.False(t, foundAfterDelete, "Delete should report not found when nothing is stored")
 	})
 
+	t.Run("load falls back to file on keyring error", func(t *testing.T) {
+		t.Parallel()
+		kr := NewMockKeyring(gomock.NewController(t))
+		keyringErr := errors.New("dbus unavailable")
+		kr.EXPECT().Get(storeService, storeItem).Return("", keyringErr).Times(2)
+		s := testStore(t, kr)
+
+		_, _, found, err := s.Load()
+		require.NoError(t, err)
+		assert.False(t, found)
+
+		path, err := s.filePath()
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
+		require.NoError(t, os.WriteFile(
+			path,
+			[]byte(`{"accessToken":"from-file"}`),
+			credentialsFilePerm,
+		))
+
+		loaded, source, found, err := s.Load()
+		require.NoError(t, err)
+		assert.True(t, found)
+		assert.Equal(t, storeSourceFile, source)
+		assert.Equal(t, "from-file", loaded.AccessToken)
+	})
+
 	t.Run("broken credentials", func(t *testing.T) {
 		t.Parallel()
-		s := testStore(t, nil, keyring.ErrNoAvailImpl)
+		kr := NewMockKeyring(gomock.NewController(t))
+		kr.EXPECT().Get(storeService, storeItem).Return("", keyring.ErrUnsupportedPlatform).Times(1)
+		s := testStore(t, kr)
 		path, err := s.filePath()
 		require.NoError(t, err)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
@@ -185,18 +228,12 @@ func TestDefaultStore(t *testing.T) {
 		assert.Error(t, err, "Load should fail on broken credentials")
 	})
 
-	t.Run("keyring remove failure still deletes file", func(t *testing.T) {
+	t.Run("keyring delete failure still deletes file", func(t *testing.T) {
 		t.Parallel()
 		kr := NewMockKeyring(gomock.NewController(t))
-		keyringErr := errors.New("keyring remove failed")
-		gomock.InOrder(
-			kr.EXPECT().Get(storeItem).Return(
-				keyring.Item{Key: storeItem, Data: []byte(`{"accessToken":"x"}`)},
-				nil,
-			).Times(1),
-			kr.EXPECT().Remove(storeItem).Return(keyringErr).Times(1),
-		)
-		s := testStore(t, kr, nil)
+		keyringErr := errors.New("keyring delete failed")
+		kr.EXPECT().Delete(storeService, storeItem).Return(keyringErr).Times(1)
+		s := testStore(t, kr)
 		path, err := s.filePath()
 		require.NoError(t, err)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
@@ -206,30 +243,32 @@ func TestDefaultStore(t *testing.T) {
 			credentialsFilePerm,
 		))
 		found, err := s.Delete()
-		require.Error(t, err)
-		assert.ErrorIs(t, err, keyringErr)
-		assert.True(t, found, "Delete should report found when either backend had credentials")
+		require.ErrorIs(t, err, keyringErr)
+		assert.True(t, found, "Delete should report found when file existed")
 		_, statErr := os.Stat(path)
 		assert.ErrorIs(t, statErr, os.ErrNotExist,
-			"file should be deleted even when keyring removal fails")
+			"file should be deleted even when keyring deletion fails")
+	})
+
+	t.Run("keyring delete failure returns error when no file exists", func(t *testing.T) {
+		t.Parallel()
+		kr := NewMockKeyring(gomock.NewController(t))
+		keyringErr := errors.New("keyring delete failed")
+		kr.EXPECT().Delete(storeService, storeItem).Return(keyringErr).Times(1)
+		s := testStore(t, kr)
+		found, err := s.Delete()
+		require.ErrorIs(t, err, keyringErr)
+		assert.False(t, found)
 	})
 
 	t.Run("delete joins keyring and file errors", func(t *testing.T) {
 		t.Parallel()
 		kr := NewMockKeyring(gomock.NewController(t))
-		keyringErr := errors.New("keyring remove failed")
+		keyringErr := errors.New("keyring delete failed")
 		filePathErr := errors.New("config dir unavailable")
-		gomock.InOrder(
-			kr.EXPECT().Get(storeItem).Return(
-				keyring.Item{Key: storeItem, Data: []byte(`{"accessToken":"x"}`)},
-				nil,
-			).Times(1),
-			kr.EXPECT().Remove(storeItem).Return(keyringErr).Times(1),
-		)
+		kr.EXPECT().Delete(storeService, storeItem).Return(keyringErr).Times(1)
 		s := defaultStore{
-			openKeyring: func() (keyring.Keyring, error) {
-				return kr, nil
-			},
+			keyring: kr,
 			userConfigDir: func() (string, error) {
 				return "", filePathErr
 			},
@@ -238,6 +277,6 @@ func TestDefaultStore(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, keyringErr)
 		assert.ErrorIs(t, err, filePathErr)
-		assert.True(t, found)
+		assert.False(t, found)
 	})
 }

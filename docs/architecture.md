@@ -24,8 +24,7 @@ internal/infrastructure/traq/        traQ との通信アダプタ。Service (�
                              ClientImpl (解決済みトークン束縛・401時 refresh リトライ・
                              スコープ事前検査) / go-traq 呼び出し・トークン解決・
                              認証の手順 (login / manual / complete / logout / status 検証) /
-                             ループバックコールバックサーバー / チャンネル解決・表示ラベル。
-                             99designs/keyring は触らない
+                             ループバックコールバックサーバー / チャンネル解決・表示ラベル
 internal/infrastructure/credential/  Token 保存アダプタ。keyring (service 名は `traq-cli`) を
                              優先し、対応外環境では credentials ファイルにフォールバックする
 internal/infrastructure/session/     手動ログインセッション保存アダプタ (ファイル)
