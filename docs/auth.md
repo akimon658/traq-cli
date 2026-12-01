@@ -153,7 +153,6 @@ keyring (macOS Keychain など, service 名は `traq-cli`) を優先し、対応
 traQ API の関心の Port (`Client` / クエリ型) は `internal/domain/traq/` に置く。
 traQ との通信実装 (トークン解決 / API 実行 / login 手順) は `internal/infrastructure/traq/`、
 トークン保存は `internal/infrastructure/credential/`、セッション保存は `internal/infrastructure/session/` に置く。
-主要依存: `spf13/cobra`, `traPtitech/go-traq`, `99designs/keyring`。PKCE とトークン交換は標準ライブラリで自前実装する。
 
 ## エラーと終了コード
 
