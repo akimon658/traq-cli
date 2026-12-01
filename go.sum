@@ -395,8 +395,8 @@ github.com/tonistiigi/units v0.0.0-20180711220420-6950e57a87ea h1:SXhTLE6pb6eld/
 github.com/tonistiigi/units v0.0.0-20180711220420-6950e57a87ea/go.mod h1:WPnis/6cRcDZSUvVmezrxJPkiO87ThFYsoUiMwWNDJk=
 github.com/tonistiigi/vt100 v0.0.0-20240514184818-90bafcd6abab h1:H6aJ0yKQ0gF49Qb2z5hI1UHxSQt4JMyxebFR15KnApw=
 github.com/tonistiigi/vt100 v0.0.0-20240514184818-90bafcd6abab/go.mod h1:ulncasL3N9uLrVann0m+CDlJKWsIAP34MPcOJF6VRvc=
-github.com/traPtitech/go-traq v0.0.0-20261026061505-75237f7bff71 h1:xq4Bt2fpCebd41FT7foE6nO0YHfAN23YFN6ud0TIhwU=
-github.com/traPtitech/go-traq v0.0.0-20261026061505-75237f7bff71/go.mod h1:D7NRbLYlvMey05bV+3Yqea6+Onj0ACmMgLuvP7+far8=
+github.com/traPtitech/go-traq v0.0.0-20261116104459-4133eadfad06 h1:UyGFgZ2/xTOfLY1vNONwz4cQU3kVNEnrdKulY2ho2G4=
+github.com/traPtitech/go-traq v0.0.0-20261116104459-4133eadfad06/go.mod h1:D7NRbLYlvMey05bV+3Yqea6+Onj0ACmMgLuvP7+far8=
 github.com/traPtitech/traq-flavored-markdown/packages/core/go v0.3.0 h1:yBto91TZnS9OlmJyLGGEZP7ec45GxxpHUo0QSJouCuc=
 github.com/traPtitech/traq-flavored-markdown/packages/core/go v0.3.0/go.mod h1:HrPF8E76T5W5VQrmI+VHsBWjp7FhhO7Q7x4ZH5y7oNo=
 github.com/traPtitech/traq-flavored-markdown/packages/plugins/commonmark/go v0.3.0 h1:M0XCpUtyE9p+i/sbdCrC1m4JcTNsTw9OuJK381L8nzE=
