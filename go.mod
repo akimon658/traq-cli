@@ -10,7 +10,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/compose v0.45.0
-	github.com/traPtitech/go-traq v0.0.0-20261026061505-75237f7bff71
+	github.com/traPtitech/go-traq v0.0.0-20261116104459-4133eadfad06
 	github.com/traPtitech/traq-flavored-markdown/packages/plugins/traq/go v0.3.0
 	github.com/traPtitech/traq-flavored-markdown/packages/sdk/go v0.3.0
 	go.uber.org/mock v0.6.0
