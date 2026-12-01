@@ -14,7 +14,7 @@ require (
 	github.com/traPtitech/traq-flavored-markdown/packages/plugins/traq/go v0.3.0
 	github.com/traPtitech/traq-flavored-markdown/packages/sdk/go v0.3.0
 	go.uber.org/mock v0.6.0
-	golang.org/x/sync v0.24.0
+	golang.org/x/sync v0.25.0
 )
 
 require (
