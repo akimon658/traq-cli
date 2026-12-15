@@ -7,7 +7,7 @@ go install github.com/akimon658/traq-cli/cmd/traq@latest
 ```
 
 - バイナリ名は `traq`。`$(go env GOPATH)/bin` に配置されるため、PATH に通っていることを確認する。
-- `version` サブコマンドは無い。ビルド情報は `go version -m "$(command -v traq)"` で確認できる。
+- バージョンは `traq --version` (`-v`) で確認できる。
 
 ## 認証方式
 
