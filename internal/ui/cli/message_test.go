@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -98,6 +100,37 @@ func TestMessageList(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("flexible since and until flags", func(t *testing.T) {
+		t.Parallel()
+		wantSince := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.Local)
+		wantUntil := time.Date(2026, time.January, 3, 15, 4, 0, 0, time.Local)
+		var gotQuery traq.MessageQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ string, q traq.MessageQuery) ([]gotraq.Message, error) {
+				gotQuery = q
+				return []gotraq.Message{{Id: "m1", ChannelId: "c1", Content: "hello"}}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "list", "#general",
+			"--since", "2026-01-02",
+			"--until", "2026-01-03 15:04",
+			"--show-unread=false",
+		)
+		require.NoError(t, err)
+		gotSince, err := gotQuery.Since.Take()
+		require.NoError(t, err)
+		assert.True(t, wantSince.Equal(gotSince))
+		gotUntil, err := gotQuery.Until.Take()
+		require.NoError(t, err)
+		assert.True(t, wantUntil.Equal(gotUntil))
+	})
+
 	t.Run("unread-only with no unread", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
@@ -146,6 +179,38 @@ func TestMessageSearch(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
 		)
 		require.NoError(t, err)
+	})
+
+	t.Run("flexible after and before flags", func(t *testing.T) {
+		t.Parallel()
+		wantAfter := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.Local)
+		wantBefore := time.Date(2026, time.January, 3, 15, 4, 5, 0, time.UTC)
+		var gotQuery traq.SearchQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
+				return &gotraq.MessageSearchResult{
+					TotalHits: 1,
+					Hits:      []gotraq.Message{{Id: "m1", Content: "hello foo"}},
+				}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "search", "foo",
+			"--after", "2026-01-02",
+			"--before", "2026-01-03T15:04:05Z",
+		)
+		require.NoError(t, err)
+		gotAfter, err := gotQuery.After.Take()
+		require.NoError(t, err)
+		assert.True(t, wantAfter.Equal(gotAfter))
+		gotBefore, err := gotQuery.Before.Take()
+		require.NoError(t, err)
+		assert.True(t, wantBefore.Equal(gotBefore))
 	})
 
 	t.Run("in channel not found", func(t *testing.T) {

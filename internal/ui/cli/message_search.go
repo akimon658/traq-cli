@@ -19,8 +19,8 @@ func newMessageSearchCmd(
 		in             string
 		from           []string
 		to             []string
-		afterStr       string
-		beforeStr      string
+		after          timeFlag
+		before         timeFlag
 		citation       string
 		bot            bool
 		hasURL         bool
@@ -40,7 +40,7 @@ func newMessageSearchCmd(
 
 --in はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します ("#" は省略可、パスは大文字・小文字を区別しません)。
 --from / --to はユーザー UUID、または "@name" / "name" 形式で指定します ("@" は省略可、ユーザー名は大文字・小文字を区別しません)。
---after / --before は RFC3339 形式 (例: 2026-01-02T15:04:05Z) で指定します。
+--after / --before は RFC3339 形式のほか、タイムゾーン省略の日時 (YYYY-MM-DD[T ]HH:MM[:SS]) や日付のみ (YYYY-MM-DD) で指定できます (タイムゾーン省略時はローカルタイムゾーン、日付のみはその日の 00:00:00)。
 真偽値フィルタ (--bot 等) は指定したときのみ有効になり、--bot=false のように明示すると偽のものだけに絞ります。`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MaximumNArgs(1)(cmd, args); err != nil {
@@ -59,8 +59,8 @@ func newMessageSearchCmd(
 				In:             in,
 				From:           from,
 				To:             to,
-				After:          afterStr,
-				Before:         beforeStr,
+				After:          after.opt,
+				Before:         before.opt,
 				Citation:       citation,
 				Bot:            changedBoolFlag(cmd, "bot", bot),
 				HasURL:         changedBoolFlag(cmd, "has-url", hasURL),
@@ -104,8 +104,10 @@ func newMessageSearchCmd(
 	searchCmd.Flags().StringVar(&in, "in", "", "検索対象チャンネル (UUID または #パス)")
 	searchCmd.Flags().StringSliceVar(&from, "from", nil, "投稿者 (UUID または @name、カンマ区切り・繰り返し可)")
 	searchCmd.Flags().StringSliceVar(&to, "to", nil, "メンション先 (UUID または @name、カンマ区切り・繰り返し可)")
-	searchCmd.Flags().StringVar(&afterStr, "after", "", "投稿日時の下限 (RFC3339)")
-	searchCmd.Flags().StringVar(&beforeStr, "before", "", "投稿日時の上限 (RFC3339)")
+	searchCmd.Flags().
+		Var(&after, "after", "投稿日時の下限 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
+	searchCmd.Flags().
+		Var(&before, "before", "投稿日時の上限 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	searchCmd.Flags().StringVar(&citation, "citation", "", "引用元メッセージ UUID")
 	searchCmd.Flags().BoolVar(&bot, "bot", false, "bot の投稿に絞る (false 指定で人間だけに絞る)")
 	searchCmd.Flags().BoolVar(&hasURL, "has-url", false, "URL 含む投稿に絞る")

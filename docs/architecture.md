@@ -28,7 +28,7 @@ internal/infrastructure/traq/        traQ との通信アダプタ。Service (�
 internal/infrastructure/credential/  Token 保存アダプタ。keyring (service 名は `traq-cli`) を
                              優先し、対応外環境では credentials ファイルにフォールバックする
 internal/infrastructure/session/     手動ログインセッション保存アダプタ (ファイル)
-internal/ui/cli/             cobra の配線のみ。infrastructure の具象生成はここに集約する
+internal/ui/cli/             コマンドラインインターフェイス (コマンド定義・引数/フラグ解析・配線)
 internal/ui/view/            人間可読テキストの出力。MessageRenderer が domain/traq.Client を保持し遅延解決する
 ```
 
@@ -58,11 +58,11 @@ foundation/config → domain/auth のみ (infrastructure を知らない)
   トークン解決・スコープ検査・401 時の refresh リトライ・エラー整形を内包する。呼び出し側は `Client` のメソッドを呼ぶだけでよい。
   同一プロセス内の重複 API 呼び出しは `Client` 内のキャッシュが吸収するため、呼び出し側で取得結果を引き回さない
 - `domain`: traQ ドメイン操作。`domain/auth` + `domain/traq` + `foundation` のみに依存
-- `ui`: プレゼンテーション。`cli` (配線) と `view` (表示) を束ねる
+- `ui`: プレゼンテーション (`cli` と `view`)
 
 規約:
 
-- `ui/cli` は配線のみを担う。呼び出し順は フラグ検証 (usage 系) → `resolveClient` (トークン解決+認証済みクライアント化) → ドメインサービス → `ui/view` とし、API 呼び出しや整形ロジックは持たない。`infrastructure` の具象 (`NewService` / `NewDefaultStore` / `NewDefaultSessionStore`) を作ってよいのは `ui/cli` だけである
+- `ui/cli` はコマンドラインインターフェイスを担い、API 呼び出しや出力整形ロジックは持たない。呼び出し順は フラグ解析・検証 (usage 系) → `resolveClient` (トークン解決+認証済みクライアント化) → ドメインサービス → `ui/view` とし、`infrastructure` の具象 (`NewService` / `NewDefaultStore` / `NewDefaultSessionStore`) の生成はここに集約する
 - ドメインサービス (`domain/channel` / `domain/message` / `domain/file`) はデータを返す。表示は `view` に任せ、`view` を import しない
 - ドメインサービスは `config.Env` を保持しない。必要な値 (`domain/traq.Client`) はコンストラクタの明示引数で受け取る。`origin` は重ねて保持せず、`Client.Origin()` を正典とする
 - `infrastructure/traq.Service` はコマンド毎に `ui/cli` で1個作り (`resolveClient` 内)、`WithToken` で束縛した `domain/traq.Client` をドメインサービス間で共有する

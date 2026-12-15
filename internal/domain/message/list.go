@@ -3,7 +3,6 @@ package message
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/moznion/go-optional"
 	gotraq "github.com/traPtitech/go-traq"
@@ -21,14 +20,6 @@ func (s *Service) List(
 	if err := ValidateListOptions(opts); err != nil {
 		return ListResult{}, err
 	}
-	since, err := ParseRFC3339Flag("since", opts.Since)
-	if err != nil {
-		return ListResult{}, err
-	}
-	until, err := ParseRFC3339Flag("until", opts.Until)
-	if err != nil {
-		return ListResult{}, err
-	}
 
 	channelID, err := s.api.ResolveChannelID(ctx, target)
 	if err != nil {
@@ -40,7 +31,7 @@ func (s *Service) List(
 	// 範囲の端は常に含めて取得する (--inclusive は無視する)。
 	var (
 		unread             optional.Option[gotraq.UnreadChannel]
-		effectiveSince     = since
+		effectiveSince     = opts.Since
 		effectiveInclusive = opts.Inclusive
 	)
 	if opts.UnreadOnly {
@@ -58,7 +49,7 @@ func (s *Service) List(
 				)
 			}
 			// --unread-only と --since は範囲の交差として新しい方を採用する。
-			if sinceTime, terr := since.Take(); terr == nil && sinceTime.After(u.Since) {
+			if sinceTime, terr := opts.Since.Take(); terr == nil && sinceTime.After(u.Since) {
 				u.Since = sinceTime
 			}
 			effectiveSince = optional.Some(u.Since)
@@ -76,7 +67,7 @@ func (s *Service) List(
 			Limit:     int32(opts.Limit),
 			Offset:    int32(opts.Offset),
 			Since:     effectiveSince,
-			Until:     until,
+			Until:     opts.Until,
 			Inclusive: effectiveInclusive,
 			Order:     opts.Order,
 		})
@@ -107,20 +98,6 @@ func (s *Service) List(
 		Unread:     unread,
 		UnreadOnly: opts.UnreadOnly,
 	}, nil
-}
-
-// ParseRFC3339Flag は RFC3339 フラグ値を解釈する。
-func ParseRFC3339Flag(name, value string) (optional.Option[time.Time], error) {
-	if value == "" {
-		return optional.None[time.Time](), nil
-	}
-	t, err := time.Parse(time.RFC3339, value)
-	if err != nil {
-		return optional.None[time.Time](), exit.Usagef(
-			"invalid --%s: %v (use RFC3339, e.g. 2026-01-02T15:04:05Z)", name, err,
-		)
-	}
-	return optional.Some(t), nil
 }
 
 // SearchLabel は検索結果の表示用ラベルを組み立てる。
