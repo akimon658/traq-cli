@@ -1,6 +1,7 @@
 package message
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -42,7 +43,6 @@ func TestService_List(t *testing.T) {
 			"limit":  {Limit: 0, Order: "desc"},
 			"offset": {Limit: 10, Offset: -1, Order: "desc"},
 			"order":  {Limit: 10, Order: "up"},
-			"since":  {Limit: 10, Order: "desc", Since: "not-a-time"},
 		}
 		for name, opts := range cases {
 			t.Run(name, func(t *testing.T) {
@@ -81,24 +81,61 @@ func TestService_List(t *testing.T) {
 		assert.Empty(t, res.Msgs)
 	})
 
+	t.Run("forwards since and until", func(t *testing.T) {
+		t.Parallel()
+		wantSince := time.Date(2026, time.October, 17, 9, 0, 0, 0, time.UTC)
+		wantUntil := time.Date(2026, time.October, 18, 9, 0, 0, 0, time.UTC)
+		var gotQuery traq.MessageQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ string, q traq.MessageQuery) ([]gotraq.Message, error) {
+				gotQuery = q
+				return msgs, nil
+			},
+		)
+
+		opts := validListOptions()
+		opts.Since = optional.Some(wantSince)
+		opts.Until = optional.Some(wantUntil)
+		_, err := NewService(mc).List(t.Context(), "#general", opts)
+		require.NoError(t, err)
+		gotSince, err := gotQuery.Since.Take()
+		require.NoError(t, err)
+		assert.True(t, wantSince.Equal(gotSince))
+		gotUntil, err := gotQuery.Until.Take()
+		require.NoError(t, err)
+		assert.True(t, wantUntil.Equal(gotUntil))
+	})
+
 	t.Run("unread-only intersects since", func(t *testing.T) {
 		t.Parallel()
 		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
 		unread := gotraq.UnreadChannel{ChannelId: "c1", Count: 1, Since: base}
+		wantSince := base.Add(time.Second)
+		var gotQuery traq.MessageQuery
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "c1").Return("c1", nil)
 		mc.EXPECT().GetMyUnreadChannels(gomock.Any()).
 			Return([]gotraq.UnreadChannel{unread}, nil)
 		// --since が未読 since より後なら新しい方が採用される。取得は1回だけ行われる
-		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).Return(msgs, nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ string, q traq.MessageQuery) ([]gotraq.Message, error) {
+				gotQuery = q
+				return msgs, nil
+			},
+		)
 
 		opts := ListOptions{
 			Limit: 10, Order: "desc", UnreadOnly: true,
-			Since: base.Add(time.Second).Format(time.RFC3339),
+			Since: optional.Some(wantSince),
 		}
 		res, err := NewService(mc).List(t.Context(), "c1", opts)
 		require.NoError(t, err)
 		require.Len(t, res.Msgs, 1)
+		gotSince, err := gotQuery.Since.Take()
+		require.NoError(t, err)
+		assert.True(t, wantSince.Equal(gotSince))
 	})
 
 	t.Run("fetch failure propagates", func(t *testing.T) {

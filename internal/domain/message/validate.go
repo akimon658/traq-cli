@@ -8,7 +8,7 @@ import (
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
 
-// ValidateListOptions は list フラグ値を認証前に検証する。
+// ValidateListOptions は list の入力を認証前に検証する。
 // 認証エラーより使い方の誤りを優先するため、cli は ResolveToken の前に呼ぶこと。
 func ValidateListOptions(opts ListOptions) error {
 	if opts.Limit < 1 {
@@ -19,12 +19,6 @@ func ValidateListOptions(opts ListOptions) error {
 	}
 	if opts.Order != "asc" && opts.Order != "desc" {
 		return exit.Usagef(`--order must be "asc" or "desc"`)
-	}
-	if _, err := ParseRFC3339Flag("since", opts.Since); err != nil {
-		return err
-	}
-	if _, err := ParseRFC3339Flag("until", opts.Until); err != nil {
-		return err
 	}
 	return nil
 }
@@ -37,7 +31,7 @@ func ValidateMessageID(id string) error {
 	return nil
 }
 
-// ValidateSearchOptions は search フラグ値を認証前に検証する。
+// ValidateSearchOptions は search の入力を認証前に検証する。
 func ValidateSearchOptions(word string, opts SearchOptions) error {
 	_ = word
 	if opts.Limit < 1 || opts.Limit > MaxSearchLimit {
@@ -54,12 +48,6 @@ func ValidateSearchOptions(word string, opts SearchOptions) error {
 				`--sort must be one of "createdAt", "-createdAt", "updatedAt", "-updatedAt"`,
 			),
 		)
-	}
-	if _, err := ParseRFC3339Flag("after", opts.After); err != nil {
-		return err
-	}
-	if _, err := ParseRFC3339Flag("before", opts.Before); err != nil {
-		return err
 	}
 	if opts.Citation != "" {
 		if _, err := uuid.Parse(opts.Citation); err != nil {

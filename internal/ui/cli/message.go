@@ -123,8 +123,8 @@ func newMessageListCmd(
 	var (
 		limit      int
 		offset     int
-		sinceStr   string
-		untilStr   string
+		since      timeFlag
+		until      timeFlag
 		inclusive  bool
 		order      string
 		showUnread bool
@@ -135,6 +135,10 @@ func newMessageListCmd(
 		Short: "チャンネルのメッセージ一覧を取得する",
 		Long: `<チャンネル> はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します。
 "#" は省略できます。チャンネルパスは大文字・小文字を区別しません。
+
+--since / --until は RFC3339 形式のほか、タイムゾーン省略の日時 (YYYY-MM-DD[T ]HH:MM[:SS]) や
+日付のみ (YYYY-MM-DD) で指定できます。タイムゾーン省略時はローカルタイムゾーン、
+日付のみの場合はその日の 00:00:00 として解釈されます。
 
 メッセージは常に古い順 (時系列) に表示されますが、取得順は --order で指定できます。
 既定は --order desc (新しい順) のため、初期状態では最新の --limit 件を取得して表示します。
@@ -158,8 +162,8 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 			opts := message.ListOptions{
 				Limit:      limit,
 				Offset:     offset,
-				Since:      sinceStr,
-				Until:      untilStr,
+				Since:      since.opt,
+				Until:      until.opt,
 				Inclusive:  inclusive,
 				Order:      order,
 				ShowUnread: showUnread,
@@ -197,8 +201,10 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 	}
 	listCmd.Flags().IntVar(&limit, "limit", defaultListLimit, "取得する件数")
 	listCmd.Flags().IntVar(&offset, "offset", 0, "取得順で読み飛ばす件数")
-	listCmd.Flags().StringVar(&sinceStr, "since", "", "取得する時間範囲の開始 (RFC3339)")
-	listCmd.Flags().StringVar(&untilStr, "until", "", "取得する時間範囲の終了 (RFC3339)")
+	listCmd.Flags().
+		Var(&since, "since", "取得する時間範囲の開始 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
+	listCmd.Flags().
+		Var(&until, "until", "取得する時間範囲の終了 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	listCmd.Flags().BoolVar(&inclusive, "inclusive", false, "時間範囲の端を含めるかどうか")
 	listCmd.Flags().StringVar(&order, "order", "desc", "取得する順序 (asc または desc)")
 	listCmd.Flags().BoolVar(&showUnread, "show-unread", true, "「ここから未読」の位置を表示する")

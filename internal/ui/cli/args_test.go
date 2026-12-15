@@ -60,10 +60,12 @@ func TestMessageListInvalidFlags(t *testing.T) {
 
 	e := unitEnv()
 	cases := map[string][]string{
-		"limit":  {"message", "list", "#general", "--limit", "0"},
-		"offset": {"message", "list", "#general", "--offset=-1"},
-		"order":  {"message", "list", "#general", "--order", "up"},
-		"since":  {"message", "list", "#general", "--since", "not-a-time"},
+		"limit":       {"message", "list", "#general", "--limit", "0"},
+		"offset":      {"message", "list", "#general", "--offset=-1"},
+		"order":       {"message", "list", "#general", "--order", "up"},
+		"since":       {"message", "list", "#general", "--since", "not-a-time"},
+		"since-empty": {"message", "list", "#general", "--since="},
+		"until":       {"message", "list", "#general", "--until", "not-a-time"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {

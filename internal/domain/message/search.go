@@ -26,18 +26,10 @@ func (s *Service) Search(
 	if err := ValidateSearchOptions(word, opts); err != nil {
 		return SearchResult{}, err
 	}
-	after, err := ParseRFC3339Flag("after", opts.After)
-	if err != nil {
-		return SearchResult{}, err
-	}
-	before, err := ParseRFC3339Flag("before", opts.Before)
-	if err != nil {
-		return SearchResult{}, err
-	}
 
 	q := traq.SearchQuery{
-		After:          after,
-		Before:         before,
+		After:          opts.After,
+		Before:         opts.Before,
 		Bot:            opts.Bot,
 		HasURL:         opts.HasURL,
 		HasAttachments: opts.HasAttachments,

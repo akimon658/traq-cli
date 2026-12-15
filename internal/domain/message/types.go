@@ -1,29 +1,31 @@
 package message
 
 import (
+	"time"
+
 	"github.com/moznion/go-optional"
 	"github.com/traPtitech/go-traq"
 )
 
-// ListOptions は message list の入力。フラグ値をそのまま渡す。
+// ListOptions は message list の入力。
 type ListOptions struct {
 	Limit      int
 	Offset     int
-	Since      string
-	Until      string
+	Since      optional.Option[time.Time]
+	Until      optional.Option[time.Time]
 	Inclusive  bool
 	Order      string
 	ShowUnread bool
 	UnreadOnly bool
 }
 
-// SearchOptions は message search の入力。フラグ値をそのまま渡す。
+// SearchOptions は message search の入力。
 type SearchOptions struct {
 	In             string
 	From           []string
 	To             []string
-	After          string
-	Before         string
+	After          optional.Option[time.Time]
+	Before         optional.Option[time.Time]
 	Citation       string
 	Bot            optional.Option[bool]
 	HasURL         optional.Option[bool]

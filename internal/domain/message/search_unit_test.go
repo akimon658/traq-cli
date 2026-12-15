@@ -1,8 +1,10 @@
 package message
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
@@ -97,20 +99,32 @@ func TestService_Search(t *testing.T) {
 		assert.Empty(t, res.Msgs)
 	})
 
-	t.Run("word option mapping", func(t *testing.T) {
+	t.Run("word and time options mapping", func(t *testing.T) {
 		t.Parallel()
+		wantAfter := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.UTC)
+		wantBefore := time.Date(2026, time.January, 3, 0, 0, 0, 0, time.UTC)
+		var gotQuery traq.SearchQuery
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
-			func(_ any, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
-				word, err := q.Word.Take()
-				require.NoError(t, err)
-				assert.Equal(t, "foo", word)
-				_ = optional.None[string]()
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
 				return hits, nil
 			},
 		)
 
-		_, err := NewService(mc).Search(t.Context(), "foo", validSearchOptions())
+		opts := validSearchOptions()
+		opts.After = optional.Some(wantAfter)
+		opts.Before = optional.Some(wantBefore)
+		_, err := NewService(mc).Search(t.Context(), "foo", opts)
 		require.NoError(t, err)
+		word, err := gotQuery.Word.Take()
+		require.NoError(t, err)
+		assert.Equal(t, "foo", word)
+		gotAfter, err := gotQuery.After.Take()
+		require.NoError(t, err)
+		assert.True(t, wantAfter.Equal(gotAfter))
+		gotBefore, err := gotQuery.Before.Take()
+		require.NoError(t, err)
+		assert.True(t, wantBefore.Equal(gotBefore))
 	})
 }
