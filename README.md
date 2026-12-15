@@ -29,7 +29,7 @@ traQ で UI からできることと同等の操作を、段階的に提供し�
 
 ## AI エージェント向けスキル
 
-AI エージェントに traq-cli を使わせるためのスキルを [`skills/traq-cli/SKILL.md`](./skills/traq-cli/SKILL.md) に同梱しています。Agent Skills 形式 (`SKILL.md` + `references/`) なので、対応するエージェントのスキルディレクトリに `skills/traq-cli/` を置くだけで利用できます。
+AI エージェントに traq-cli を使わせるためのスキルを [`skills/traq-cli/SKILL.md`](./skills/traq-cli/SKILL.md) に同梱しています。
 
 ## ステータス
 

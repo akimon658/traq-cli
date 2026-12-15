@@ -1,12 +1,12 @@
 ---
 name: traq-cli
-description: traQ のメッセージ・チャンネル・ユーザー・添付ファイルを traq-cli で取得・検索・投稿するときに使う。AI エージェントからの非対話呼び出しを前提とした CLI。
+description: traQ のメッセージ・チャンネル・ユーザー・添付ファイルを traq-cli で取得・検索・投稿するときに使う。
 license: 0BSD
 ---
 
 # traq-cli
 
-[traQ](https://github.com/traPtitech/traQ) を非対話 (ワンショット) で操作する CLI ツール (`traq`)。
+[traQ](https://github.com/traPtitech/traQ) を操作する CLI ツール (`traq`)。
 
 - コマンド・フラグ・出力形式の詳細: [`references/commands.md`](references/commands.md)
 - 未インストール時や未認証 (exit 3) のセットアップ・認証手順: [`references/setup-and-auth.md`](references/setup-and-auth.md)
