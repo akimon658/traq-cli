@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/harakeishi/curver"
 	"github.com/spf13/cobra"
 
 	"github.com/akimon658/traq-cli/internal/foundation/config"
@@ -42,8 +43,9 @@ func newRootCmd(newEnv func() *config.Env, resolve resolveFunc) *cobra.Command {
 	}
 	flags := &globalFlags{}
 	rootCmd := &cobra.Command{
-		Use:   "traq",
-		Short: "traQ (https://github.com/traPtitech/traQ) を操作する CLI ツール",
+		Use:     "traq",
+		Short:   "traQ (https://github.com/traPtitech/traQ) を操作する CLI ツール",
+		Version: curver.GetVersion(),
 		CompletionOptions: cobra.CompletionOptions{
 			HiddenDefaultCmd: true,
 		},
