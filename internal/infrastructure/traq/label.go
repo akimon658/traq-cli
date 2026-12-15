@@ -56,10 +56,11 @@ func BuildPathMap(list *gotraq.ChannelList) map[string]string {
 }
 
 // FindByPath は素パス ("a/b" 形式、# の有無は問わない) からチャンネル ID を探す。
+// チャンネルパスは大文字・小文字を区別しない。
 func FindByPath(list *gotraq.ChannelList, path string) (string, error) {
 	path = strings.TrimPrefix(path, "#")
 	for id, p := range fullPathMap(list) {
-		if p == path {
+		if strings.EqualFold(p, path) {
 			return id, nil
 		}
 	}

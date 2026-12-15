@@ -31,7 +31,7 @@ func newMessageCmd(
 		Use:   "send <チャンネル> <本文>...",
 		Short: "チャンネルにメッセージを投稿する",
 		Long: `<チャンネル> はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します。
-"#" は省略できます。`,
+"#" は省略できます。チャンネルパスは大文字・小文字を区別しません。`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MinimumNArgs(minSendArgs)(cmd, args); err != nil {
 				return exit.UsageError(err)
@@ -134,7 +134,7 @@ func newMessageListCmd(
 		Use:   "list <チャンネル>",
 		Short: "チャンネルのメッセージ一覧を取得する",
 		Long: `<チャンネル> はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します。
-"#" は省略できます。
+"#" は省略できます。チャンネルパスは大文字・小文字を区別しません。
 
 メッセージは常に古い順 (時系列) に表示されますが、取得順は --order で指定できます。
 既定は --order desc (新しい順) のため、初期状態では最新の --limit 件を取得して表示します。
