@@ -13,6 +13,7 @@ import (
 )
 
 // ResolveChannelID はチャンネル指定 (UUID または "#general/a/b" 形式のパス) を ID に解決する。
+// チャンネルパスは大文字・小文字を区別しない。
 func (c *ClientImpl) ResolveChannelID(ctx context.Context, target string) (string, error) {
 	if _, err := uuid.Parse(target); err == nil {
 		return target, nil
@@ -131,6 +132,7 @@ func (c *ClientImpl) GetSelfIDAndGroups(ctx context.Context) (string, map[string
 }
 
 // ResolveUserIDs は UUID または @name/name を UUID に変換する。
+// ユーザー名は大文字・小文字を区別しない。
 func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]string, error) {
 	users, err := c.GetUsers(ctx)
 	if err != nil {
@@ -138,7 +140,7 @@ func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]str
 	}
 	nameToID := make(map[string]string, len(users))
 	for _, u := range users {
-		nameToID[u.Name] = u.Id
+		nameToID[strings.ToLower(u.Name)] = u.Id
 	}
 	ids := make([]string, 0, len(inputs))
 	for _, in := range inputs {
@@ -150,7 +152,7 @@ func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]str
 		if name == "" {
 			return nil, fmt.Errorf("empty user name")
 		}
-		id, ok := nameToID[name]
+		id, ok := nameToID[strings.ToLower(name)]
 		if !ok {
 			return nil, fmt.Errorf("user not found: %s", in)
 		}

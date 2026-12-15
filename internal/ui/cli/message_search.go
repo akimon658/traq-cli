@@ -38,8 +38,8 @@ func newMessageSearchCmd(
 		Long: `[word] は Simple-Query-String-Syntax で解釈されます (省略可)。
 例: "phrase match" +(foo|bar) -baz
 
---in はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します ("#" は省略可)。
---from / --to はユーザー UUID、または "@name" / "name" 形式で指定します ("@" は省略可)。
+--in はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します ("#" は省略可、パスは大文字・小文字を区別しません)。
+--from / --to はユーザー UUID、または "@name" / "name" 形式で指定します ("@" は省略可、ユーザー名は大文字・小文字を区別しません)。
 --after / --before は RFC3339 形式 (例: 2026-01-02T15:04:05Z) で指定します。
 真偽値フィルタ (--bot 等) は指定したときのみ有効になり、--bot=false のように明示すると偽のものだけに絞ります。`,
 		Args: func(cmd *cobra.Command, args []string) error {

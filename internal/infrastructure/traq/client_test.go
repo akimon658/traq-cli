@@ -215,6 +215,15 @@ func TestClient_ResolveChannelID(t *testing.T) {
 		assert.Equal(t, testGeneralChannelID(t), got)
 	})
 
+	t.Run("case-insensitive path", func(t *testing.T) {
+		t.Parallel()
+		requireTraqStack(t)
+
+		got, err := testBotClient(t).ResolveChannelID(t.Context(), "#GENERAL")
+		require.NoError(t, err)
+		assert.Equal(t, testGeneralChannelID(t), got)
+	})
+
 	t.Run("not found", func(t *testing.T) {
 		t.Parallel()
 		requireTraqStack(t)
