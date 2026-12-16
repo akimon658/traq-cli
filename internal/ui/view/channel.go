@@ -8,6 +8,18 @@ import (
 	"github.com/akimon658/traq-cli/internal/domain/channel"
 )
 
+// WriteChannelList は "#a/b" 形式のフルパスを1行ずつ出力する。
+// 空のときは何も出力しない。
+func WriteChannelList(w io.Writer, items []channel.ListItem) error {
+	var b strings.Builder
+	for _, item := range items {
+		b.WriteString(item.Path)
+		b.WriteString("\n")
+	}
+	_, err := fmt.Fprint(w, b.String())
+	return err
+}
+
 // WriteUnreadChannels はグループ見出し付きで未読一覧を出力する。
 func WriteUnreadChannels(w io.Writer, g channel.Groups) error {
 	if g.Empty() {

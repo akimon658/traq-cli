@@ -17,7 +17,7 @@ internal/domain/auth/        認証の関心の Port。Token / Store / SessionSt
 internal/domain/traq/        traQ API の関心の Port。認証済みクライアント Client /
                              MessageQuery / SearchQuery / 表示ラベルなどの純粋物。
                              domain/auth も infrastructure も import しない
-internal/domain/channel/     未読取得・分類
+internal/domain/channel/     チャンネル操作
 internal/domain/file/        ファイル取得 (ダウンロード) と保存
 internal/domain/message/     メッセージ取得・検索・投稿
 internal/infrastructure/traq/        traQ との通信アダプタ。Service (常駐依存 + 対象別 LRU) /
@@ -72,7 +72,7 @@ foundation/config → domain/auth のみ (infrastructure を知らない)
 
 ## ドメインサービスの責務分界
 
-- `channel`: 未読取得・分類。`Origin` を必要としない。チャンネル解決・ラベル解決は `infrastructure/traq` に寄せる
+- `channel`: チャンネルに関するドメイン操作。`Origin` を必要としない。他ドメインからも共有する汎用的なチャンネル解決・ラベル解決は `infrastructure/traq` に寄せる
 - `file`: ファイル取得と保存先解決。`Origin` を必要としない
 - `message`: メッセージ取得・検索・投稿。`Origin` は保持せず `Client.Origin()` から取得する。表示に必要な解決は `view.MessageRenderer` が `domain/traq.Client` 経由で遅延取得する
 - ユーザー・スタンプ・自ユーザー・チャンネルの単品解決 (`GetUserByID` / `GetStampName` / `GetSelfIDAndGroups` / `ResolveChannelID` / `ResolveUserIDs` / `GetChannelLabel` 等) は `domain/traq.Client` が行う。キャッシュがあるためドメイン側・表示間で結果を引き回さない。一覧系 (`GetUserNameMap` / `GetStampNameMap`) はチャンネルラベル解決など必要な箇所でのみ使う
