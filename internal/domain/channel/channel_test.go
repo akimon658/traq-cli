@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/go-traq"
 )
 
@@ -70,25 +69,30 @@ func TestTables_Classify(t *testing.T) {
 			SubLevels: subLevels,
 			Stars:     stars,
 		}.Classify(unreads)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
-		require.Len(t, g.DM, 1)
-		assert.Equal(t, "@alice", g.DM[0].Display)
+		if assert.Len(t, g.DM, 1) {
+			assert.Equal(t, "@alice", g.DM[0].Display)
+		}
 
-		require.Len(t, g.Mention, 2)
-		// グループ内は updatedAt 降順
-		assert.Equal(t, "#mention-notify", g.Mention[0].Display)
-		assert.Equal(t, "#mention", g.Mention[1].Display)
+		if assert.Len(t, g.Mention, 2) {
+			// グループ内は updatedAt 降順
+			assert.Equal(t, "#mention-notify", g.Mention[0].Display)
+			assert.Equal(t, "#mention", g.Mention[1].Display)
+		}
 
-		require.Len(t, g.Notified, 2)
-		assert.Equal(t, "#both", g.Notified[0].Display)
-		assert.Equal(t, "#notify", g.Notified[1].Display)
+		if assert.Len(t, g.Notified, 2) {
+			assert.Equal(t, "#both", g.Notified[0].Display)
+			assert.Equal(t, "#notify", g.Notified[1].Display)
+		}
 
-		require.Len(t, g.Starred, 1)
-		assert.Equal(t, "#star", g.Starred[0].Display)
+		if assert.Len(t, g.Starred, 1) {
+			assert.Equal(t, "#star", g.Starred[0].Display)
+		}
 
-		require.Len(t, g.Others, 1)
-		assert.Equal(t, "#other", g.Others[0].Display)
+		if assert.Len(t, g.Others, 1) {
+			assert.Equal(t, "#other", g.Others[0].Display)
+		}
 	})
 
 	t.Run("unknown channel", func(t *testing.T) {
@@ -96,8 +100,7 @@ func TestTables_Classify(t *testing.T) {
 		_, err := Tables{}.Classify(
 			[]traq.UnreadChannel{{ChannelId: "unknown", Count: 1, UpdatedAt: base}},
 		)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "channel not found")
+		assert.ErrorContains(t, err, "channel not found")
 	})
 
 	t.Run("dm user fallback", func(t *testing.T) {
@@ -107,9 +110,10 @@ func TestTables_Classify(t *testing.T) {
 		}.Classify(
 			[]traq.UnreadChannel{{ChannelId: "dm1", Count: 1, UpdatedAt: base}},
 		)
-		require.NoError(t, err)
-		require.Len(t, g.DM, 1)
-		assert.Equal(t, "(ユーザー解決失敗 id:u-missing)", g.DM[0].Display)
-		assert.NotContains(t, g.DM[0].Display, "@", "fallback must not look like a user handle")
+		assert.NoError(t, err)
+		if assert.Len(t, g.DM, 1) {
+			assert.Equal(t, "(ユーザー解決失敗 id:u-missing)", g.DM[0].Display)
+			assert.NotContains(t, g.DM[0].Display, "@", "fallback must not look like a user handle")
+		}
 	})
 }

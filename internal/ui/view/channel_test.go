@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/akimon658/traq-cli/internal/domain/channel"
 )
@@ -26,7 +25,7 @@ func TestWriteUnreadChannels(t *testing.T) {
 			},
 		}
 		var buf bytes.Buffer
-		require.NoError(t, WriteUnreadChannels(&buf, g))
+		assert.NoError(t, WriteUnreadChannels(&buf, g))
 		out := buf.String()
 		assert.Contains(t, out, "DM (1チャンネル)")
 		assert.Contains(t, out, "@alice (2件)")
@@ -38,7 +37,7 @@ func TestWriteUnreadChannels(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
 		t.Parallel()
 		var buf bytes.Buffer
-		require.NoError(t, WriteUnreadChannels(&buf, channel.Groups{}))
+		assert.NoError(t, WriteUnreadChannels(&buf, channel.Groups{}))
 		assert.Contains(t, buf.String(), "未読チャンネルはありません")
 	})
 }
@@ -49,7 +48,7 @@ func TestWriteChannelList(t *testing.T) {
 	t.Run("items", func(t *testing.T) {
 		t.Parallel()
 		var buf bytes.Buffer
-		require.NoError(t, WriteChannelList(&buf, []channel.ListItem{
+		assert.NoError(t, WriteChannelList(&buf, []channel.ListItem{
 			{ID: "id-a", Path: "#a"},
 			{ID: "id-b", Path: "#a/b"},
 		}))
@@ -59,7 +58,7 @@ func TestWriteChannelList(t *testing.T) {
 	t.Run("empty", func(t *testing.T) {
 		t.Parallel()
 		var buf bytes.Buffer
-		require.NoError(t, WriteChannelList(&buf, []channel.ListItem{}))
+		assert.NoError(t, WriteChannelList(&buf, []channel.ListItem{}))
 		assert.Equal(t, "", buf.String())
 	})
 }

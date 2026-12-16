@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -30,7 +29,7 @@ func TestMessageSend(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "message", "send", "#general", "hello",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("channel not found", func(t *testing.T) {
@@ -43,8 +42,9 @@ func TestMessageSend(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "message", "send", "#does-not-exist", "hello",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 }
 
@@ -64,7 +64,7 @@ func TestMessageGet(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "message", "get", messageID,
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("not found propagates", func(t *testing.T) {
@@ -77,8 +77,9 @@ func TestMessageGet(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "message", "get", messageID,
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 }
 
@@ -97,7 +98,7 @@ func TestMessageList(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil),
 			"message", "list", "#general", "--limit", "10", "--show-unread=false",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("flexible since and until flags", func(t *testing.T) {
@@ -122,13 +123,15 @@ func TestMessageList(t *testing.T) {
 			"--until", "2026-01-03 15:04",
 			"--show-unread=false",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		gotSince, err := gotQuery.Since.Take()
-		require.NoError(t, err)
-		assert.True(t, wantSince.Equal(gotSince))
+		if assert.NoError(t, err) {
+			assert.True(t, wantSince.Equal(gotSince))
+		}
 		gotUntil, err := gotQuery.Until.Take()
-		require.NoError(t, err)
-		assert.True(t, wantUntil.Equal(gotUntil))
+		if assert.NoError(t, err) {
+			assert.True(t, wantUntil.Equal(gotUntil))
+		}
 	})
 
 	t.Run("unread-only with no unread", func(t *testing.T) {
@@ -142,7 +145,7 @@ func TestMessageList(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil),
 			"message", "list", "#general", "--unread-only",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("channel not found", func(t *testing.T) {
@@ -156,8 +159,9 @@ func TestMessageList(t *testing.T) {
 			"message", "list", "#does-not-exist", "--show-unread=false",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 }
 
@@ -178,7 +182,7 @@ func TestMessageSearch(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("flexible after and before flags", func(t *testing.T) {
@@ -204,13 +208,15 @@ func TestMessageSearch(t *testing.T) {
 			"--after", "2026-01-02",
 			"--before", "2026-01-03T15:04:05Z",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		gotAfter, err := gotQuery.After.Take()
-		require.NoError(t, err)
-		assert.True(t, wantAfter.Equal(gotAfter))
+		if assert.NoError(t, err) {
+			assert.True(t, wantAfter.Equal(gotAfter))
+		}
 		gotBefore, err := gotQuery.Before.Take()
-		require.NoError(t, err)
-		assert.True(t, wantBefore.Equal(gotBefore))
+		if assert.NoError(t, err) {
+			assert.True(t, wantBefore.Equal(gotBefore))
+		}
 	})
 
 	t.Run("in channel not found", func(t *testing.T) {
@@ -224,8 +230,9 @@ func TestMessageSearch(t *testing.T) {
 			"message", "search", "foo", "--in", "#does-not-exist",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 
 	t.Run("from user not found is usage", func(t *testing.T) {
@@ -239,7 +246,8 @@ func TestMessageSearch(t *testing.T) {
 			"message", "search", "foo", "--from", "@no-such-user-xyz",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
 	})
 }

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
@@ -20,27 +19,30 @@ func TestAuthLogin(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, unitEnv(), "auth", "login")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "specify either --browser, --manual or --token")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "specify either --browser, --manual or --token")
 	})
 
 	t.Run("usage browser and manual", func(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, unitEnv(), "auth", "login", "--browser", "--manual")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "cannot combine --browser with --manual")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "cannot combine --browser with --manual")
 	})
 
 	t.Run("usage token and manual", func(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, unitEnv(), "auth", "login", "--manual", "--token", "t")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "cannot combine --token with --manual")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "cannot combine --token with --manual")
 	})
 
 	t.Run("usage manual without client id", func(t *testing.T) {
@@ -51,9 +53,10 @@ func TestAuthLogin(t *testing.T) {
 		}
 		_, err := runCLI(t, e, "auth", "login", "--manual")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "client ID is not configured")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "client ID is not configured")
 	})
 }
 
@@ -72,27 +75,30 @@ func TestAuthComplete(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, newEnv(t), "auth", "complete", "")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "no code in the callback")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "no code in the callback")
 	})
 
 	t.Run("usage garbage", func(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, newEnv(t), "auth", "complete", "%%bad")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "neither a URL nor a query string")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "neither a URL nor a query string")
 	})
 
 	t.Run("usage no code", func(t *testing.T) {
 		t.Parallel()
 		_, err := runCLI(t, newEnv(t), "auth", "complete", "https://q.trap.jp/callback?state=s")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
-		assert.Contains(t, err.Error(), "no code in the callback")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "no code in the callback")
 	})
 
 	t.Run("state mismatch", func(t *testing.T) {
@@ -111,9 +117,10 @@ func TestAuthComplete(t *testing.T) {
 			"https://q.trap.jp/callback?code=abc&state=wrong",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
-		assert.Contains(t, err.Error(), "state mismatch")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
+		assert.ErrorContains(t, err, "state mismatch")
 	})
 
 	t.Run("no pending login", func(t *testing.T) {
@@ -127,8 +134,9 @@ func TestAuthComplete(t *testing.T) {
 			"https://q.trap.jp/callback?code=abc&state=s",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.AuthRequired, ec.Code)
-		assert.Contains(t, err.Error(), "no pending manual login")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.AuthRequired, ec.Code)
+		}
+		assert.ErrorContains(t, err, "no pending manual login")
 	})
 }

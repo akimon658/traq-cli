@@ -66,7 +66,7 @@ func TestParseWith(t *testing.T) {
 			},
 		}
 		got, err := parseWith(t.Context(), stub, ParseInput{Content: "hello"}, true)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "hello", got.Body)
 		assert.Equal(t, []string{fixtureQuoteID}, got.QuoteIDs)
 		assert.Equal(t, []string{fixtureFileID}, got.FileIDs)
@@ -99,17 +99,18 @@ func TestParseWith(t *testing.T) {
 			Groups:  map[string]struct{}{fixtureGroupID: {}},
 		}
 		got, err := parseWith(t.Context(), stub, in, true)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "second", got.Body)
 		assert.Equal(t, []string{fixtureQuoteID}, got.QuoteIDs)
 		assert.Equal(t, []string{fixtureFileID}, got.FileIDs)
 		assert.True(t, got.SelfMentioned)
-		require.Len(t, stub.calls, 2)
-		rewritten := stub.calls[1]
-		assert.Contains(t, rewritten, `"raw":"@alice [to you]"`)
-		assert.Contains(t, rewritten, `"raw":"@team [to you]"`)
-		assert.NotContains(t, rewritten, `"type":"message"`)
-		assert.NotContains(t, rewritten, `"type":"file"`)
+		if assert.Len(t, stub.calls, 2) {
+			rewritten := stub.calls[1]
+			assert.Contains(t, rewritten, `"raw":"@alice [to you]"`)
+			assert.Contains(t, rewritten, `"raw":"@team [to you]"`)
+			assert.NotContains(t, rewritten, `"type":"message"`)
+			assert.NotContains(t, rewritten, `"type":"file"`)
+		}
 	})
 
 	t.Run("quote keeps embed labels", func(t *testing.T) {
@@ -128,7 +129,7 @@ func TestParseWith(t *testing.T) {
 		}
 		// 自分宛なし・除去なしなら書き換え不要で1回で終わる。
 		got, err := parseWith(t.Context(), stub, ParseInput{Content: fixtureRichSource}, false)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "first", got.Body)
 		assert.Equal(t, []string{fixtureQuoteID}, got.QuoteIDs)
 		assert.Equal(t, []string{fixtureFileID}, got.FileIDs)
@@ -144,7 +145,7 @@ func TestParseWith(t *testing.T) {
 			},
 		}
 		_, err := parseWith(t.Context(), stub, ParseInput{Content: "hello"}, true)
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("second pass error", func(t *testing.T) {
@@ -164,6 +165,6 @@ func TestParseWith(t *testing.T) {
 		}
 		in := ParseInput{Content: fixtureRichSource, SelfID: fixtureUserID}
 		_, err := parseWith(t.Context(), stub, in, true)
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }

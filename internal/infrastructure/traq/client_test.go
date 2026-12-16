@@ -19,9 +19,10 @@ func TestClient_GetMe(t *testing.T) {
 		requireTraqStack(t)
 
 		me, err := testBotClient(t).GetMe(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "BOT_"+testBotName, me.Name)
-		assert.True(t, me.Bot)
+		if assert.NoError(t, err) && assert.NotNil(t, me) {
+			assert.Equal(t, "BOT_"+testBotName, me.Name)
+			assert.True(t, me.Bot)
+		}
 	})
 
 	t.Run("invalid token", func(t *testing.T) {
@@ -31,8 +32,7 @@ func TestClient_GetMe(t *testing.T) {
 		c := NewService(testTraqOrigin, "test", nil, nil).
 			WithToken(&ResolvedToken{Token: &auth.Token{AccessToken: "invalid"}})
 		_, err := c.GetMe(t.Context())
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "the token was rejected")
+		assert.ErrorContains(t, err, "the token was rejected")
 	})
 }
 
@@ -61,12 +61,14 @@ func TestClient_PostMessage(t *testing.T) {
 				id, err := c.ResolveChannelID(ctx, tc.target)
 				require.NoError(t, err)
 				msg, err := c.PostMessage(ctx, id, content)
-				require.NoError(t, err)
-				assert.Equal(t, content, msg.Content)
+				if assert.NoError(t, err) && assert.NotNil(t, msg) {
+					assert.Equal(t, content, msg.Content)
 
-				got, err := c.GetMessage(ctx, msg.Id)
-				require.NoError(t, err)
-				assert.Equal(t, content, got.Content)
+					got, err := c.GetMessage(ctx, msg.Id)
+					if assert.NoError(t, err) && assert.NotNil(t, got) {
+						assert.Equal(t, content, got.Content)
+					}
+				}
 			})
 		}
 	})
@@ -76,8 +78,7 @@ func TestClient_PostMessage(t *testing.T) {
 		requireTraqStack(t)
 
 		_, err := testBotClient(t).ResolveChannelID(t.Context(), "#does-not-exist")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "channel not found")
+		assert.ErrorContains(t, err, "channel not found")
 	})
 }
 
@@ -95,9 +96,10 @@ func TestClient_GetMessage(t *testing.T) {
 		require.NoError(t, err)
 
 		got, err := c.GetMessage(ctx, posted.Id)
-		require.NoError(t, err)
-		assert.Equal(t, content, got.Content)
-		assert.Equal(t, posted.Id, got.Id)
+		if assert.NoError(t, err) && assert.NotNil(t, got) {
+			assert.Equal(t, content, got.Content)
+			assert.Equal(t, posted.Id, got.Id)
+		}
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -105,7 +107,7 @@ func TestClient_GetMessage(t *testing.T) {
 		requireTraqStack(t)
 
 		_, err := testBotClient(t).GetMessage(t.Context(), uuid.New().String())
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }
 
@@ -130,7 +132,7 @@ func TestClient_GetChannelMessages(t *testing.T) {
 		msgs, err := c.GetChannelMessages(ctx, channelID, dtraq.MessageQuery{
 			Limit: 100, Order: "desc",
 		})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		var got []string
 		for _, m := range msgs {
 			got = append(got, m.Content)
@@ -156,7 +158,7 @@ func TestClient_SearchMessages(t *testing.T) {
 		require.NoError(t, err)
 
 		var hits []string
-		require.Eventually(t, func() bool {
+		assert.Eventually(t, func() bool {
 			res, err := c.SearchMessages(ctx, dtraq.SearchQuery{Limit: 10, Sort: "-createdAt"})
 			if err != nil {
 				t.Logf("search retry: %v", err)
@@ -190,8 +192,8 @@ func TestClient_SearchMessages(t *testing.T) {
 		require.NoError(t, err)
 
 		ids, err := c.ResolveUserIDs(ctx, []string{"@BOT_traq-cli"})
-		require.NoError(t, err)
-		require.NotEmpty(t, ids)
+		assert.NoError(t, err)
+		assert.NotEmpty(t, ids)
 	})
 }
 
@@ -202,7 +204,7 @@ func TestClient_ResolveChannelID(t *testing.T) {
 
 		id := uuid.New().String()
 		got, err := testBotClient(t).ResolveChannelID(t.Context(), id)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, id, got)
 	})
 
@@ -211,7 +213,7 @@ func TestClient_ResolveChannelID(t *testing.T) {
 		requireTraqStack(t)
 
 		got, err := testBotClient(t).ResolveChannelID(t.Context(), "#general")
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, testGeneralChannelID(t), got)
 	})
 
@@ -220,7 +222,7 @@ func TestClient_ResolveChannelID(t *testing.T) {
 		requireTraqStack(t)
 
 		got, err := testBotClient(t).ResolveChannelID(t.Context(), "#GENERAL")
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, testGeneralChannelID(t), got)
 	})
 
@@ -229,7 +231,6 @@ func TestClient_ResolveChannelID(t *testing.T) {
 		requireTraqStack(t)
 
 		_, err := testBotClient(t).ResolveChannelID(t.Context(), "#does-not-exist")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "channel not found")
+		assert.ErrorContains(t, err, "channel not found")
 	})
 }

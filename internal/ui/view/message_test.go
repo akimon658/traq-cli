@@ -10,7 +10,6 @@ import (
 
 	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/traPtitech/go-traq"
@@ -132,7 +131,7 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: msgs,
 		}))
@@ -162,7 +161,7 @@ func TestWriteMessageList(t *testing.T) {
 		mp := parsedParser(t, text.Parsed{Body: "hello\n\n"}, text.Parsed{})
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
@@ -197,7 +196,7 @@ func TestWriteMessageList(t *testing.T) {
 		}}
 
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: msgs,
 		}))
@@ -234,7 +233,7 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
 			Order: "desc",
@@ -250,9 +249,11 @@ func TestWriteMessageList(t *testing.T) {
 		out := buf.String()
 		dividerIdx := strings.Index(out, "----- ここから未読 (5件) [mentionあり] -----")
 		m2Idx := strings.Index(out, "id:m2")
-		require.NotEqual(t, -1, dividerIdx, "divider not found: %s", out)
-		require.NotEqual(t, -1, m2Idx, "m2 not found: %s", out)
-		assert.Less(t, dividerIdx, m2Idx, "divider should come before the first unread message")
+		hasDivider := assert.NotEqual(t, -1, dividerIdx, "divider not found: %s", out)
+		hasM2 := assert.NotEqual(t, -1, m2Idx, "m2 not found: %s", out)
+		if hasDivider && hasM2 {
+			assert.Less(t, dividerIdx, m2Idx, "divider should come before the first unread message")
+		}
 		assert.Contains(t, out, "id:m1")
 	})
 	t.Run("unread not in page", func(t *testing.T) {
@@ -264,7 +265,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
 			Order: "desc",
@@ -297,7 +298,7 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
 			Order: "desc",
@@ -317,9 +318,11 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NotContains(t, out, "このページに未読の先頭は含まれない")
 		i1 := strings.Index(out, "id:m1")
 		i2 := strings.Index(out, "id:m2")
-		require.NotEqual(t, -1, i1)
-		require.NotEqual(t, -1, i2)
-		assert.Less(t, i1, i2, "messages should be displayed oldest first")
+		hasI1 := assert.NotEqual(t, -1, i1)
+		hasI2 := assert.NotEqual(t, -1, i2)
+		if hasI1 && hasI2 {
+			assert.Less(t, i1, i2, "messages should be displayed oldest first")
+		}
 	})
 	t.Run("unread only partial", func(t *testing.T) {
 		t.Parallel()
@@ -330,7 +333,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 2,
 			Order: "desc",
@@ -351,7 +354,7 @@ func TestWriteMessageList(t *testing.T) {
 		mc := itraq.NewMockClient(gomock.NewController(t))
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label:      "#general",
 			Limit:      10,
 			Order:      "desc",
@@ -373,7 +376,7 @@ func TestWriteMessageList(t *testing.T) {
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: []traq.Message{{Id: "m1", UserId: "missing", CreatedAt: base, UpdatedAt: base}},
 		})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Contains(t, buf.String(), "(ユーザー解決失敗 id:missing)")
 		assert.NotContains(
 			t,
@@ -392,7 +395,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, jst, passthroughParser(t))
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
@@ -422,7 +425,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
@@ -452,7 +455,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
@@ -484,7 +487,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
@@ -512,7 +515,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
@@ -533,7 +536,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "search \"foo\"", Limit: 10, Offset: 0, Sort: "-createdAt",
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello foo", CreatedAt: base, UpdatedAt: base},
@@ -564,7 +567,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
@@ -589,7 +592,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
@@ -621,7 +624,7 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		require.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
@@ -656,7 +659,7 @@ func TestWriteMessageList(t *testing.T) {
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
 		})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 	t.Run("quote parse error", func(t *testing.T) {
 		t.Parallel()
@@ -688,7 +691,7 @@ func TestWriteMessageList(t *testing.T) {
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
 		})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 	t.Run("missing parser", func(t *testing.T) {
 		t.Parallel()
@@ -705,7 +708,7 @@ func TestWriteMessageList(t *testing.T) {
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
 		})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }
 
@@ -849,7 +852,7 @@ func TestFormatQuoteUserNotFoundFallback(t *testing.T) {
 	}, nil).AnyTimes()
 	r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 	lines, err := r.formatQuote(t.Context(), "q1")
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	out := strings.Join(lines, "\n")
 	assert.Contains(t, out, "(ユーザー解決失敗 id:gone)")
 	assert.NotContains(
@@ -880,13 +883,13 @@ func TestFormatQuoteParseError(t *testing.T) {
 		Return(text.Parsed{}, errors.New("quote parse failed")).AnyTimes()
 	r := newTestRenderer(mc, time.UTC, mp)
 	_, err := r.formatQuote(t.Context(), "q1")
-	require.Error(t, err)
+	assert.Error(t, err)
 }
 
 func TestWriteChannelLabel(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	require.NoError(t, writeChannelLabel(&buf, "#general"))
+	assert.NoError(t, writeChannelLabel(&buf, "#general"))
 	assert.Equal(t, "#general\n", buf.String())
 }
 
@@ -899,7 +902,7 @@ func TestWriteGetMessage(t *testing.T) {
 	stubSelf(mc, "", nil)
 	r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 	var buf bytes.Buffer
-	require.NoError(t, r.WriteGetMessage(t.Context(), &buf, GetViewParams{
+	assert.NoError(t, r.WriteGetMessage(t.Context(), &buf, GetViewParams{
 		Label: "#general",
 		Msg: traq.Message{
 			Id: "m1", UserId: "u1", Content: "hello",
@@ -925,7 +928,7 @@ func TestWriteSingleMessage(t *testing.T) {
 	stubSelf(mc, "", nil)
 	r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 	var buf bytes.Buffer
-	require.NoError(t, r.WriteSingleMessage(t.Context(), &buf, SingleViewParams{
+	assert.NoError(t, r.WriteSingleMessage(t.Context(), &buf, SingleViewParams{
 		Msg: traq.Message{
 			Id: "m1", UserId: "u1", Content: "hello",
 			CreatedAt: base, UpdatedAt: base,
@@ -951,7 +954,7 @@ func TestWriteSingleMessageParseError(t *testing.T) {
 		Return(text.Parsed{}, errors.New("parse failed")).AnyTimes()
 	r := newTestRenderer(mc, time.UTC, mp)
 	var buf bytes.Buffer
-	require.Error(t, r.WriteSingleMessage(t.Context(), &buf, SingleViewParams{
+	assert.Error(t, r.WriteSingleMessage(t.Context(), &buf, SingleViewParams{
 		Msg: traq.Message{
 			Id: "m1", UserId: "u1", Content: "hello",
 			CreatedAt: base, UpdatedAt: base,

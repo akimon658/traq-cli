@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/go-traq"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
@@ -41,11 +40,13 @@ func TestGetUsersIncludesSuspended(t *testing.T) {
 	svc := NewService(srv.URL, "test", nil, nil)
 	c := svc.WithToken(&ResolvedToken{Token: &auth.Token{AccessToken: "token"}})
 	users, err := c.GetUsers(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, "true", <-queries,
-		"include-suspended=true must be sent to resolve suspended users")
-	require.Len(t, users, 1)
-	assert.Equal(t, "u1", users[0].Id)
-	assert.Equal(t, traq.USERACCOUNTSTATE_suspended, users[0].State)
-	assert.Equal(t, time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC), users[0].UpdatedAt)
+	if assert.NoError(t, err) {
+		assert.Equal(t, "true", <-queries,
+			"include-suspended=true must be sent to resolve suspended users")
+		if assert.Len(t, users, 1) {
+			assert.Equal(t, "u1", users[0].Id)
+			assert.Equal(t, traq.USERACCOUNTSTATE_suspended, users[0].State)
+			assert.Equal(t, time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC), users[0].UpdatedAt)
+		}
+	}
 }

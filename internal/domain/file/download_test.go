@@ -17,12 +17,13 @@ const testFileID = "33333333-3333-3333-3333-333333333333"
 func TestValidateFileID(t *testing.T) {
 	t.Parallel()
 
-	require.NoError(t, ValidateFileID(testFileID))
+	assert.NoError(t, ValidateFileID(testFileID))
 
 	err := ValidateFileID("not-a-uuid")
 	var ec *exit.Error
-	require.ErrorAs(t, err, &ec)
-	assert.Equal(t, exit.Usage, ec.Code)
+	if assert.ErrorAs(t, err, &ec) {
+		assert.Equal(t, exit.Usage, ec.Code)
+	}
 }
 
 func TestResolveDestPath(t *testing.T) {
@@ -36,8 +37,7 @@ func TestResolveDestPath(t *testing.T) {
 		require.NoError(t, os.WriteFile(parent, []byte("x"), 0o600))
 
 		_, err := resolveDestPath(filepath.Join(parent, "a.pdf"), "a.pdf", testFileID)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not a directory")
+		assert.ErrorContains(t, err, "not a directory")
 	})
 
 	dir := t.TempDir()
@@ -85,11 +85,10 @@ func TestResolveDestPath(t *testing.T) {
 			t.Parallel()
 			got, err := resolveDestPath(tc.out, tc.name, testFileID)
 			if tc.wantErr != "" {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), tc.wantErr)
+				assert.ErrorContains(t, err, tc.wantErr)
 				return
 			}
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
 	}
@@ -106,11 +105,12 @@ func TestCopyTo(t *testing.T) {
 		require.NoError(t, os.WriteFile(dst, []byte("old"), 0o600))
 
 		_, err := copyTo(dst, strings.NewReader("new"), false)
-		require.Error(t, err)
+		assert.Error(t, err)
 
 		got, err := os.ReadFile(dst)
-		require.NoError(t, err)
-		assert.Equal(t, "old", string(got))
+		if assert.NoError(t, err) {
+			assert.Equal(t, "old", string(got))
+		}
 	})
 
 	t.Run("overwrites with force", func(t *testing.T) {
@@ -121,12 +121,13 @@ func TestCopyTo(t *testing.T) {
 		require.NoError(t, os.WriteFile(dst, []byte("old"), 0o600))
 
 		n, err := copyTo(dst, strings.NewReader("new"), true)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, int64(3), n)
 
 		got, err := os.ReadFile(dst)
-		require.NoError(t, err)
-		assert.Equal(t, "new", string(got))
+		if assert.NoError(t, err) {
+			assert.Equal(t, "new", string(got))
+		}
 	})
 
 	t.Run("writes new file", func(t *testing.T) {
@@ -134,11 +135,12 @@ func TestCopyTo(t *testing.T) {
 
 		dst := filepath.Join(t.TempDir(), "a.txt")
 		n, err := copyTo(dst, strings.NewReader("hello"), false)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, int64(5), n)
 
 		got, err := os.ReadFile(dst)
-		require.NoError(t, err)
-		assert.Equal(t, "hello", string(got))
+		if assert.NoError(t, err) {
+			assert.Equal(t, "hello", string(got))
+		}
 	})
 }

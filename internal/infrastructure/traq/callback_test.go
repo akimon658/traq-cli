@@ -23,7 +23,7 @@ func TestCallbackServer(t *testing.T) {
 		_, err = httpGet(redirectURI + "?code=xyz&state=test-state")
 		require.NoError(t, err)
 		code, err := cb.Wait(t.Context())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "xyz", code)
 	})
 

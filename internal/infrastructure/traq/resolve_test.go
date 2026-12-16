@@ -74,7 +74,7 @@ func TestClient_ResolveUserIDs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ids, err := newClient(t).ResolveUserIDs(t.Context(), []string{tc.input})
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, []string{tc.want}, ids)
 		})
 	}
@@ -82,13 +82,13 @@ func TestClient_ResolveUserIDs(t *testing.T) {
 	t.Run("empty user name", func(t *testing.T) {
 		t.Parallel()
 		_, err := newClient(t).ResolveUserIDs(t.Context(), []string{"@"})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("user not found", func(t *testing.T) {
 		t.Parallel()
 		_, err := newClient(t).ResolveUserIDs(t.Context(), []string{"@does-not-exist"})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("real traq case-insensitive", func(t *testing.T) {
@@ -97,11 +97,11 @@ func TestClient_ResolveUserIDs(t *testing.T) {
 
 		c := testBotClient(t)
 		exactIDs, err := c.ResolveUserIDs(t.Context(), []string{"@BOT_" + testBotName})
-		require.NoError(t, err)
-		require.Len(t, exactIDs, 1)
+		assert.NoError(t, err)
+		assert.Len(t, exactIDs, 1)
 
 		lowerIDs, err := c.ResolveUserIDs(t.Context(), []string{"@bot_" + testBotName})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, exactIDs, lowerIDs)
 	})
 }

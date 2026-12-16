@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -24,7 +23,7 @@ func TestService_GetUnreadGroups(t *testing.T) {
 		mc.EXPECT().GetMyUnreadChannels(gomock.Any()).Return([]gotraq.UnreadChannel{}, nil)
 
 		groups, err := NewService(mc).GetUnreadGroups(t.Context())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Empty(t, groups.Others)
 	})
 
@@ -43,9 +42,10 @@ func TestService_GetUnreadGroups(t *testing.T) {
 		mc.EXPECT().GetStarSet(gomock.Any()).Return(map[string]bool{}, nil)
 
 		groups, err := NewService(mc).GetUnreadGroups(t.Context())
-		require.NoError(t, err)
-		require.Len(t, groups.Others, 1)
-		assert.Equal(t, "#general", groups.Others[0].Display)
+		assert.NoError(t, err)
+		if assert.Len(t, groups.Others, 1) {
+			assert.Equal(t, "#general", groups.Others[0].Display)
+		}
 	})
 
 	t.Run("fetch failure propagates", func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestService_GetUnreadGroups(t *testing.T) {
 			Return(nil, errors.New("unreads failed"))
 
 		_, err := NewService(mc).GetUnreadGroups(t.Context())
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("tables failure propagates", func(t *testing.T) {
@@ -73,7 +73,6 @@ func TestService_GetUnreadGroups(t *testing.T) {
 		mc.EXPECT().GetStarSet(gomock.Any()).Return(map[string]bool{}, nil)
 
 		_, err := NewService(mc).GetUnreadGroups(t.Context())
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "channel not found")
+		assert.ErrorContains(t, err, "channel not found")
 	})
 }

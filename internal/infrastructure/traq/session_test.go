@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
@@ -23,9 +22,10 @@ func TestService_ResolveToken(t *testing.T) {
 		ms := auth.NewMockStore(gomock.NewController(t))
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "env-token")
-		require.NoError(t, err)
-		assert.Equal(t, "environment", rt.Source)
-		assert.Equal(t, "env-token", rt.Token.AccessToken)
+		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
+			assert.Equal(t, "environment", rt.Source)
+			assert.Equal(t, "env-token", rt.Token.AccessToken)
+		}
 	})
 
 	t.Run("prefers flag", func(t *testing.T) {
@@ -33,9 +33,10 @@ func TestService_ResolveToken(t *testing.T) {
 		ms := auth.NewMockStore(gomock.NewController(t))
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "flag-token", "env-token")
-		require.NoError(t, err)
-		assert.Equal(t, "flag", rt.Source)
-		assert.Equal(t, "flag-token", rt.Token.AccessToken)
+		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
+			assert.Equal(t, "flag", rt.Source)
+			assert.Equal(t, "flag-token", rt.Token.AccessToken)
+		}
 	})
 
 	t.Run("from store", func(t *testing.T) {
@@ -50,9 +51,10 @@ func TestService_ResolveToken(t *testing.T) {
 		}, "keychain", true, nil).Times(1)
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "")
-		require.NoError(t, err)
-		assert.Equal(t, "keychain", rt.Source)
-		assert.Equal(t, "stored-token", rt.Token.AccessToken)
+		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
+			assert.Equal(t, "keychain", rt.Source)
+			assert.Equal(t, "stored-token", rt.Token.AccessToken)
+		}
 	})
 
 	t.Run("not authenticated", func(t *testing.T) {
@@ -62,8 +64,9 @@ func TestService_ResolveToken(t *testing.T) {
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		_, err := svc.ResolveToken(t.Context(), "", "")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.AuthRequired, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.AuthRequired, ec.Code)
+		}
 	})
 
 	t.Run("expired without refresh token", func(t *testing.T) {
@@ -77,8 +80,9 @@ func TestService_ResolveToken(t *testing.T) {
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		_, err := svc.ResolveToken(t.Context(), "", "")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.AuthRequired, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.AuthRequired, ec.Code)
+		}
 	})
 
 	t.Run("expired refreshes and saves", func(t *testing.T) {
@@ -112,7 +116,8 @@ func TestService_ResolveToken(t *testing.T) {
 		}).Times(1)
 		svc := NewService(srv.URL, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "")
-		require.NoError(t, err)
-		assert.Equal(t, "new-access", rt.Token.AccessToken)
+		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
+			assert.Equal(t, "new-access", rt.Token.AccessToken)
+		}
 	})
 }

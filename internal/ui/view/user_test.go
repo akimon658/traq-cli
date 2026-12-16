@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/go-traq"
 )
 
@@ -39,7 +38,7 @@ func TestWriteMyUserDetail(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		require.NoError(t, WriteMyUserDetail(&buf, me, time.UTC))
+		assert.NoError(t, WriteMyUserDetail(&buf, me, time.UTC))
 		out := buf.String()
 		assert.Contains(t, out, "@alice (Alice Smith) id:user-id")
 		assert.NotContains(t, out, `"id"`)
@@ -68,7 +67,7 @@ func TestWriteMyUserDetail(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		require.NoError(t, WriteMyUserDetail(&buf, me, time.UTC))
+		assert.NoError(t, WriteMyUserDetail(&buf, me, time.UTC))
 		out := buf.String()
 		assert.Contains(t, out, "@BOT_x id:bot-id [bot]")
 		assert.NotContains(t, out, "bio:")

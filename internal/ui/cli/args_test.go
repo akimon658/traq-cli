@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
@@ -29,8 +28,9 @@ func TestMessageSearchInvalidFlags(t *testing.T) {
 			t.Parallel()
 			_, err := runCLI(t, e, args...)
 			var ec *exit.Error
-			require.ErrorAs(t, err, &ec)
-			assert.Equal(t, exit.Usage, ec.Code)
+			if assert.ErrorAs(t, err, &ec) {
+				assert.Equal(t, exit.Usage, ec.Code)
+			}
 		})
 	}
 }
@@ -49,8 +49,9 @@ func TestMessageGetInvalidArgs(t *testing.T) {
 			t.Parallel()
 			_, err := runCLI(t, e, args...)
 			var ec *exit.Error
-			require.ErrorAs(t, err, &ec)
-			assert.Equal(t, exit.Usage, ec.Code)
+			if assert.ErrorAs(t, err, &ec) {
+				assert.Equal(t, exit.Usage, ec.Code)
+			}
 		})
 	}
 }
@@ -72,8 +73,9 @@ func TestMessageListInvalidFlags(t *testing.T) {
 			t.Parallel()
 			_, err := runCLI(t, e, args...)
 			var ec *exit.Error
-			require.ErrorAs(t, err, &ec)
-			assert.Equal(t, exit.Usage, ec.Code)
+			if assert.ErrorAs(t, err, &ec) {
+				assert.Equal(t, exit.Usage, ec.Code)
+			}
 		})
 	}
 }
@@ -90,8 +92,9 @@ func TestChannelListInvalidArgs(t *testing.T) {
 			t.Parallel()
 			_, err := runCLI(t, e, args...)
 			var ec *exit.Error
-			require.ErrorAs(t, err, &ec)
-			assert.Equal(t, exit.Usage, ec.Code)
+			if assert.ErrorAs(t, err, &ec) {
+				assert.Equal(t, exit.Usage, ec.Code)
+			}
 		})
 	}
 }
@@ -100,7 +103,7 @@ func TestChannelUnreadRejectsArgs(t *testing.T) {
 	t.Parallel()
 	e := unitEnv()
 	_, err := runCLI(t, e, "channel", "unread", "extra")
-	require.Error(t, err)
+	assert.Error(t, err)
 }
 
 func TestFileDownloadInvalidArgs(t *testing.T) {
@@ -117,8 +120,9 @@ func TestFileDownloadInvalidArgs(t *testing.T) {
 			t.Parallel()
 			_, err := runCLI(t, e, args...)
 			var ec *exit.Error
-			require.ErrorAs(t, err, &ec)
-			assert.Equal(t, exit.Usage, ec.Code)
+			if assert.ErrorAs(t, err, &ec) {
+				assert.Equal(t, exit.Usage, ec.Code)
+			}
 		})
 	}
 }

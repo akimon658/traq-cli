@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -25,7 +24,7 @@ func TestService_Get(t *testing.T) {
 		mc.EXPECT().GetChannelLabel(gomock.Any(), "c1").Return("#general")
 
 		res, err := NewService(mc).Get(t.Context(), messageID)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "hello", res.Msg.Content)
 		assert.Equal(t, "#general", res.ChannelLabel)
 	})
@@ -36,8 +35,9 @@ func TestService_Get(t *testing.T) {
 
 		_, err := NewService(mc).Get(t.Context(), "not-a-uuid")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
 	})
 
 	t.Run("not found propagates", func(t *testing.T) {
@@ -48,7 +48,8 @@ func TestService_Get(t *testing.T) {
 
 		_, err := NewService(mc).Get(t.Context(), messageID)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 }

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -29,7 +28,7 @@ func TestFileDownload(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileID, "--out", dst,
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("missing parent", func(t *testing.T) {
@@ -43,8 +42,9 @@ func TestFileDownload(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileID, "--out", dst,
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
-		assert.Contains(t, err.Error(), "no such directory")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
+		assert.ErrorContains(t, err, "no such directory")
 	})
 }

@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/traPtitech/go-traq"
 )
 
@@ -79,13 +78,13 @@ func TestFindByPath(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			id, err := FindByPath(list, tc.input)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, tc.want, id)
 		})
 	}
 	t.Run("not found", func(t *testing.T) {
 		t.Parallel()
 		_, err := FindByPath(list, "does-not-exist")
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }
