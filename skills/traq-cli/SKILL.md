@@ -16,6 +16,7 @@ license: 0BSD
 | 目的 | コマンド |
 |---|---|
 | 未読チャンネル一覧 | `traq channel unread` |
+| チャンネル一覧 | `traq channel list [チャンネル]` |
 | チャンネルのメッセージ一覧 | `traq message list <チャンネル>` |
 | メッセージ 1 件取得 | `traq message get <message-id>` |
 | メッセージ検索 | `traq message search [word]` |

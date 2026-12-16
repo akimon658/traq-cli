@@ -78,6 +78,24 @@ func TestMessageListInvalidFlags(t *testing.T) {
 	}
 }
 
+func TestChannelListInvalidArgs(t *testing.T) {
+	t.Parallel()
+
+	e := unitEnv()
+	cases := map[string][]string{
+		"too-many": {"channel", "list", "#a", "#b"},
+	}
+	for name, args := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := runCLI(t, e, args...)
+			var ec *exit.Error
+			require.ErrorAs(t, err, &ec)
+			assert.Equal(t, exit.Usage, ec.Code)
+		})
+	}
+}
+
 func TestChannelUnreadRejectsArgs(t *testing.T) {
 	t.Parallel()
 	e := unitEnv()

@@ -42,3 +42,24 @@ func TestWriteUnreadChannels(t *testing.T) {
 		assert.Contains(t, buf.String(), "未読チャンネルはありません")
 	})
 }
+
+func TestWriteChannelList(t *testing.T) {
+	t.Parallel()
+
+	t.Run("items", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		require.NoError(t, WriteChannelList(&buf, []channel.ListItem{
+			{ID: "id-a", Path: "#a"},
+			{ID: "id-b", Path: "#a/b"},
+		}))
+		assert.Equal(t, "#a\n#a/b\n", buf.String())
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		require.NoError(t, WriteChannelList(&buf, []channel.ListItem{}))
+		assert.Equal(t, "", buf.String())
+	})
+}
