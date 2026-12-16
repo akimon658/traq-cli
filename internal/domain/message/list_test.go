@@ -8,7 +8,6 @@ import (
 
 	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -32,8 +31,8 @@ func TestService_List(t *testing.T) {
 		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).Return(msgs, nil)
 
 		res, err := NewService(mc).List(t.Context(), "#general", validListOptions())
-		require.NoError(t, err)
-		require.Len(t, res.Msgs, 1)
+		assert.NoError(t, err)
+		assert.Len(t, res.Msgs, 1)
 		assert.Equal(t, "#general", res.Label)
 	})
 
@@ -50,8 +49,9 @@ func TestService_List(t *testing.T) {
 				mc := traq.NewMockClient(gomock.NewController(t))
 				_, err := NewService(mc).List(t.Context(), "#general", opts)
 				var ec *exit.Error
-				require.ErrorAs(t, err, &ec)
-				assert.Equal(t, exit.Usage, ec.Code)
+				if assert.ErrorAs(t, err, &ec) {
+					assert.Equal(t, exit.Usage, ec.Code)
+				}
 			})
 		}
 	})
@@ -64,8 +64,9 @@ func TestService_List(t *testing.T) {
 
 		_, err := NewService(mc).List(t.Context(), "#does-not-exist", validListOptions())
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 
 	t.Run("unread-only with no unread skips fetch", func(t *testing.T) {
@@ -76,7 +77,7 @@ func TestService_List(t *testing.T) {
 
 		res, err := NewService(mc).
 			List(t.Context(), "#general", ListOptions{Limit: 10, Order: "desc", UnreadOnly: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, res.UnreadOnly)
 		assert.Empty(t, res.Msgs)
 	})
@@ -99,12 +100,12 @@ func TestService_List(t *testing.T) {
 		opts.Since = optional.Some(wantSince)
 		opts.Until = optional.Some(wantUntil)
 		_, err := NewService(mc).List(t.Context(), "#general", opts)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		gotSince, err := gotQuery.Since.Take()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, wantSince.Equal(gotSince))
 		gotUntil, err := gotQuery.Until.Take()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, wantUntil.Equal(gotUntil))
 	})
 
@@ -131,10 +132,10 @@ func TestService_List(t *testing.T) {
 			Since: optional.Some(wantSince),
 		}
 		res, err := NewService(mc).List(t.Context(), "c1", opts)
-		require.NoError(t, err)
-		require.Len(t, res.Msgs, 1)
+		assert.NoError(t, err)
+		assert.Len(t, res.Msgs, 1)
 		gotSince, err := gotQuery.Since.Take()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, wantSince.Equal(gotSince))
 	})
 
@@ -146,7 +147,7 @@ func TestService_List(t *testing.T) {
 			Return(nil, errors.New("fetch failed"))
 
 		_, err := NewService(mc).List(t.Context(), "#general", validListOptions())
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("show-unread failure is ignored", func(t *testing.T) {
@@ -160,7 +161,7 @@ func TestService_List(t *testing.T) {
 		opts := validListOptions()
 		opts.ShowUnread = true
 		res, err := NewService(mc).List(t.Context(), "#general", opts)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, res.Unread.IsNone(), "unread should be empty, got %v", res.Unread)
 		_ = optional.None[gotraq.UnreadChannel]()
 	})

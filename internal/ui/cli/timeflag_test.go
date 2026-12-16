@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestParseTime(t *testing.T) {
@@ -98,10 +97,11 @@ func TestParseTime(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				got, err := parseTime(tc.input)
-				require.NoError(t, err)
-				assert.True(t, tc.want.Equal(got), "want %s, got %s", tc.want, got)
-				if tc.wantLocal {
-					assert.Same(t, time.Local, got.Location())
+				if assert.NoError(t, err) {
+					assert.True(t, tc.want.Equal(got), "want %s, got %s", tc.want, got)
+					if tc.wantLocal {
+						assert.Same(t, time.Local, got.Location())
+					}
 				}
 			})
 		}
@@ -141,17 +141,19 @@ func TestTimeFlag(t *testing.T) {
 	assert.True(t, f.opt.IsNone())
 
 	wantLocal := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.Local)
-	require.NoError(t, f.Set("2026-01-02"))
+	assert.NoError(t, f.Set("2026-01-02"))
 	got, err := f.opt.Take()
-	require.NoError(t, err)
-	assert.True(t, wantLocal.Equal(got))
+	if assert.NoError(t, err) {
+		assert.True(t, wantLocal.Equal(got))
+	}
 	assert.Equal(t, wantLocal.Format(time.RFC3339Nano), f.String())
 
 	// 2回目の Set で上書きされる
-	require.NoError(t, f.Set("2026-01-03T12:34:56Z"))
+	assert.NoError(t, f.Set("2026-01-03T12:34:56Z"))
 	got, err = f.opt.Take()
-	require.NoError(t, err)
-	assert.True(t, time.Date(2026, time.January, 3, 12, 34, 56, 0, time.UTC).Equal(got))
+	if assert.NoError(t, err) {
+		assert.True(t, time.Date(2026, time.January, 3, 12, 34, 56, 0, time.UTC).Equal(got))
+	}
 	assert.Equal(t, "2026-01-03T12:34:56Z", f.String())
 
 	// 不正な値・空文字ではエラーを返し、直前の値を壊さない

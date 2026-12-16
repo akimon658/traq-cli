@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -25,7 +24,7 @@ func TestService_Send(t *testing.T) {
 		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").Return(msg, nil)
 
 		res, err := NewService(mc).Send(t.Context(), "#general", "hello")
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "hello", res.Msg.Content)
 	})
 
@@ -36,7 +35,7 @@ func TestService_Send(t *testing.T) {
 		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").Return(msg, nil)
 
 		_, err := NewService(mc).Send(t.Context(), "c1", "hello")
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("channel not found", func(t *testing.T) {
@@ -47,9 +46,10 @@ func TestService_Send(t *testing.T) {
 
 		_, err := NewService(mc).Send(t.Context(), "#does-not-exist", "hello")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
-		assert.Contains(t, err.Error(), "channel not found")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
+		assert.ErrorContains(t, err, "channel not found")
 	})
 
 	t.Run("post failure propagates", func(t *testing.T) {
@@ -60,6 +60,6 @@ func TestService_Send(t *testing.T) {
 			Return(nil, errors.New("post failed"))
 
 		_, err := NewService(mc).Send(t.Context(), "#general", "hello")
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }

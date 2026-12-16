@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -24,7 +23,7 @@ func TestUserMe(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "user", "me",
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("resolve error propagates", func(t *testing.T) {
@@ -34,8 +33,9 @@ func TestUserMe(t *testing.T) {
 			t, unitEnv(), stubResolve(nil, resolveErr), "user", "me",
 		)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.AuthRequired, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.AuthRequired, ec.Code)
+		}
 	})
 
 	t.Run("domain error propagates", func(t *testing.T) {
@@ -46,6 +46,6 @@ func TestUserMe(t *testing.T) {
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "user", "me",
 		)
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }

@@ -22,8 +22,9 @@ func newWASMParserForTest(t *testing.T) *WASMParser {
 func TestNewWASMParser(t *testing.T) {
 	t.Run("bundled runtime", func(t *testing.T) {
 		p, err := NewWASMParser(t.Context())
-		require.NoError(t, err)
-		require.NoError(t, p.Close(t.Context()))
+		if assert.NoError(t, err) && assert.NotNil(t, p) {
+			assert.NoError(t, p.Close(t.Context()))
+		}
 	})
 }
 
@@ -36,7 +37,7 @@ func TestWASMParser_Parse(t *testing.T) {
 				t.Context(),
 				ParseInput{Content: "hello", Origin: wasmTestOrigin},
 			)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Contains(t, got.Body, "hello")
 		}
 	})
@@ -46,7 +47,7 @@ func TestWASMParser_Parse(t *testing.T) {
 			t.Context(),
 			ParseInput{Content: "hello", Origin: "https://example.com"},
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Contains(t, got.Body, "hello")
 	})
 }
@@ -59,7 +60,7 @@ func TestWASMParser_ParseQuote(t *testing.T) {
 			t.Context(),
 			ParseInput{Content: "hello", Origin: wasmTestOrigin},
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Contains(t, got.Body, "hello")
 	})
 }
@@ -73,6 +74,6 @@ func TestWASMParser_Close(t *testing.T) {
 			ParseInput{Content: "hello", Origin: wasmTestOrigin},
 		)
 		require.NoError(t, err)
-		require.NoError(t, p.Close(t.Context()))
+		assert.NoError(t, p.Close(t.Context()))
 	})
 }

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
 )
@@ -17,7 +16,7 @@ func TestWriteAuthStatus(t *testing.T) {
 	t.Run("bot", func(t *testing.T) {
 		t.Parallel()
 		var buf bytes.Buffer
-		require.NoError(t, WriteAuthStatus(&buf, "https://example.com", "environment", auth.Token{
+		assert.NoError(t, WriteAuthStatus(&buf, "https://example.com", "environment", auth.Token{
 			Method:   auth.MethodBot,
 			UserID:   "user-id",
 			UserName: "BOT_x",
@@ -37,7 +36,7 @@ func TestWriteAuthStatus(t *testing.T) {
 		t.Parallel()
 		expires := time.Date(2026, 10, 18, 10, 0, 0, 0, time.UTC)
 		var buf bytes.Buffer
-		require.NoError(t, WriteAuthStatus(&buf, "https://example.com", "keychain", auth.Token{
+		assert.NoError(t, WriteAuthStatus(&buf, "https://example.com", "keychain", auth.Token{
 			Method:    auth.MethodOAuth,
 			Scope:     []string{auth.ScopeRead},
 			UserID:    "user-id",

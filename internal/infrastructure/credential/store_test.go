@@ -45,7 +45,7 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 	t.Helper()
 	orig := testToken()
 	venue, err := s.Save(orig)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	assert.Equal(t, wantSource, venue)
 
 	t.Cleanup(func() {
@@ -54,8 +54,8 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 	})
 
 	loaded, source, found, err := s.Load()
-	require.NoError(t, err)
-	require.True(t, found, "token not found after save")
+	assert.NoError(t, err)
+	assert.True(t, found, "token not found after save")
 	assert.Equal(t, wantSource, source)
 	checks := []struct {
 		name string
@@ -78,10 +78,10 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 		"expiresAt = %v, want %v", loaded.ExpiresAt, orig.ExpiresAt)
 
 	_, err = s.Save(orig)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	loaded2, _, found, err := s.Load()
-	require.NoError(t, err)
-	require.True(t, found, "reload failed")
+	assert.NoError(t, err)
+	assert.True(t, found, "reload failed")
 	assert.Equal(t, orig.AccessToken, loaded2.AccessToken)
 
 	if verify != nil {
@@ -89,7 +89,7 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 	}
 
 	foundAfterDelete, err := s.Delete()
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	assert.True(t, foundAfterDelete, "Delete should report the item was found")
 	_, _, found, _ = s.Load()
 	assert.False(t, found, "token should be gone after delete")
@@ -162,13 +162,15 @@ func TestDefaultStore(t *testing.T) {
 			path, err := s.filePath()
 			require.NoError(t, err)
 			info, err := os.Stat(path)
-			require.NoError(t, err)
-			assert.Equal(t, os.FileMode(credentialsFilePerm), info.Mode().Perm(),
-				"credentials file permission")
+			if assert.NoError(t, err) {
+				assert.Equal(t, os.FileMode(credentialsFilePerm), info.Mode().Perm(),
+					"credentials file permission")
+			}
 			dirInfo, err := os.Stat(filepath.Dir(path))
-			require.NoError(t, err)
-			assert.Equal(t, os.FileMode(credentialsDirPerm), dirInfo.Mode().Perm(),
-				"credentials dir permission")
+			if assert.NoError(t, err) {
+				assert.Equal(t, os.FileMode(credentialsDirPerm), dirInfo.Mode().Perm(),
+					"credentials dir permission")
+			}
 		})
 	})
 
@@ -181,10 +183,10 @@ func TestDefaultStore(t *testing.T) {
 		)
 		s := testStore(t, kr)
 		_, _, found, err := s.Load()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found, "found = true, want false when nothing is stored")
 		foundAfterDelete, err := s.Delete()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, foundAfterDelete, "Delete should report not found when nothing is stored")
 	})
 
@@ -196,7 +198,7 @@ func TestDefaultStore(t *testing.T) {
 		s := testStore(t, kr)
 
 		_, _, found, err := s.Load()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found)
 
 		path, err := s.filePath()
@@ -209,7 +211,7 @@ func TestDefaultStore(t *testing.T) {
 		))
 
 		loaded, source, found, err := s.Load()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, found)
 		assert.Equal(t, storeSourceFile, source)
 		assert.Equal(t, "from-file", loaded.AccessToken)
@@ -243,7 +245,7 @@ func TestDefaultStore(t *testing.T) {
 			credentialsFilePerm,
 		))
 		found, err := s.Delete()
-		require.ErrorIs(t, err, keyringErr)
+		assert.ErrorIs(t, err, keyringErr)
 		assert.True(t, found, "Delete should report found when file existed")
 		_, statErr := os.Stat(path)
 		assert.ErrorIs(t, statErr, os.ErrNotExist,
@@ -257,7 +259,7 @@ func TestDefaultStore(t *testing.T) {
 		kr.EXPECT().Delete(storeService, storeItem).Return(keyringErr).Times(1)
 		s := testStore(t, kr)
 		found, err := s.Delete()
-		require.ErrorIs(t, err, keyringErr)
+		assert.ErrorIs(t, err, keyringErr)
 		assert.False(t, found)
 	})
 
@@ -274,7 +276,7 @@ func TestDefaultStore(t *testing.T) {
 			},
 		}
 		found, err := s.Delete()
-		require.Error(t, err)
+		assert.Error(t, err)
 		assert.ErrorIs(t, err, keyringErr)
 		assert.ErrorIs(t, err, filePathErr)
 		assert.False(t, found)

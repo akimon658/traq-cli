@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	gotraq "github.com/traPtitech/go-traq"
 	"go.uber.org/mock/gomock"
 
@@ -73,7 +72,7 @@ func TestService_List(t *testing.T) {
 		mc.EXPECT().GetChannels(gomock.Any(), false).Return(listFixture(), nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a", "#a-b"}, listPaths(items))
 	})
 
@@ -83,7 +82,7 @@ func TestService_List(t *testing.T) {
 		mc.EXPECT().GetChannels(gomock.Any(), false).Return(listFixture(), nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{Expand: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a", "#a/b", "#a/b/c", "#a-b"}, listPaths(items))
 	})
 
@@ -96,7 +95,7 @@ func TestService_List(t *testing.T) {
 				mc.EXPECT().GetChannels(gomock.Any(), false).Return(listFixture(), nil)
 
 				items, err := NewService(mc).List(t.Context(), ListOptions{Target: target})
-				require.NoError(t, err)
+				assert.NoError(t, err)
 				assert.Equal(t, []string{"#a", "#a-b"}, listPaths(items))
 			})
 		}
@@ -112,7 +111,7 @@ func TestService_List(t *testing.T) {
 
 				items, err := NewService(mc).
 					List(t.Context(), ListOptions{Target: target})
-				require.NoError(t, err)
+				assert.NoError(t, err)
 				assert.Equal(t, []string{"#a/b"}, listPaths(items))
 			})
 		}
@@ -125,7 +124,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Target: "#a", Expand: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a/b", "#a/b/c"}, listPaths(items))
 	})
 
@@ -139,7 +138,7 @@ func TestService_List(t *testing.T) {
 
 				items, err := NewService(mc).
 					List(t.Context(), ListOptions{Target: target})
-				require.NoError(t, err)
+				assert.NoError(t, err)
 				assert.Equal(t, []string{"#a/b"}, listPaths(items))
 			})
 		}
@@ -152,7 +151,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Target: listIDA, Expand: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a/b", "#a/b/c"}, listPaths(items))
 	})
 
@@ -174,7 +173,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Target: "#p"})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#p/active"}, listPaths(items))
 
 		mc = traq.NewMockClient(gomock.NewController(t))
@@ -184,7 +183,7 @@ func TestService_List(t *testing.T) {
 			t.Context(),
 			ListOptions{Target: "#p", IncludeArchived: true},
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#p/active", "#p/archived"}, listPaths(items))
 	})
 
@@ -198,7 +197,7 @@ func TestService_List(t *testing.T) {
 				t.Context(),
 				ListOptions{Target: "#arch", Expand: expand},
 			)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Empty(t, items)
 		}
 	})
@@ -212,7 +211,7 @@ func TestService_List(t *testing.T) {
 			t.Context(),
 			ListOptions{Target: "#arch", IncludeArchived: true},
 		)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#arch/kept", "#arch/sub"}, listPaths(items))
 	})
 
@@ -223,7 +222,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{IncludeArchived: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a", "#a-b", "#arch"}, listPaths(items))
 	})
 
@@ -234,7 +233,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Expand: true, IncludeArchived: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(
 			t,
 			[]string{"#a", "#a/b", "#a/b/c", "#a-b", "#arch", "#arch/kept", "#arch/sub"},
@@ -249,7 +248,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Target: "#A/B"})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a/b/c"}, listPaths(items))
 	})
 
@@ -263,10 +262,10 @@ func TestService_List(t *testing.T) {
 
 				_, err := NewService(mc).
 					List(t.Context(), ListOptions{Target: target})
-				require.Error(t, err)
 				var ec *exit.Error
-				require.ErrorAs(t, err, &ec)
-				assert.Equal(t, exit.General, ec.Code)
+				if assert.ErrorAs(t, err, &ec) {
+					assert.Equal(t, exit.General, ec.Code)
+				}
 			})
 		}
 	})
@@ -288,7 +287,7 @@ func TestService_List(t *testing.T) {
 
 			items, err := NewService(mc).
 				List(t.Context(), ListOptions{Expand: expand})
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, []string{"#a"}, listPaths(items))
 		}
 	})
@@ -300,7 +299,7 @@ func TestService_List(t *testing.T) {
 
 		items, err := NewService(mc).
 			List(t.Context(), ListOptions{Target: "#a/b/c"})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Empty(t, items)
 	})
 
@@ -314,10 +313,10 @@ func TestService_List(t *testing.T) {
 
 				_, err := NewService(mc).
 					List(t.Context(), ListOptions{Target: target})
-				require.Error(t, err)
 				var ec *exit.Error
-				require.ErrorAs(t, err, &ec)
-				assert.Equal(t, exit.General, ec.Code)
+				if assert.ErrorAs(t, err, &ec) {
+					assert.Equal(t, exit.General, ec.Code)
+				}
 			})
 		}
 	})
@@ -329,7 +328,7 @@ func TestService_List(t *testing.T) {
 			Return(nil, errors.New("channels failed"))
 
 		_, err := NewService(mc).List(t.Context(), ListOptions{})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("nil list is empty", func(t *testing.T) {
@@ -338,7 +337,7 @@ func TestService_List(t *testing.T) {
 		mc.EXPECT().GetChannels(gomock.Any(), false).Return(nil, nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Empty(t, items)
 	})
 
@@ -349,7 +348,7 @@ func TestService_List(t *testing.T) {
 			Return(&gotraq.ChannelList{}, nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Empty(t, items)
 	})
 
@@ -359,10 +358,10 @@ func TestService_List(t *testing.T) {
 		mc.EXPECT().GetChannels(gomock.Any(), false).Return(nil, nil)
 
 		_, err := NewService(mc).List(t.Context(), ListOptions{Target: "#a"})
-		require.Error(t, err)
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 
 	t.Run("cyclic parent is safe", func(t *testing.T) {
@@ -379,7 +378,7 @@ func TestService_List(t *testing.T) {
 		}, nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{Expand: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, []string{"#a"}, listPaths(items))
 	})
 
@@ -394,7 +393,7 @@ func TestService_List(t *testing.T) {
 		}, nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{Expand: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Empty(t, items)
 	})
 
@@ -413,15 +412,16 @@ func TestService_List(t *testing.T) {
 		}, nil)
 
 		items, err := NewService(mc).List(t.Context(), ListOptions{})
-		require.NoError(t, err)
-		require.Len(t, items, 6)
-		assert.Equal(
-			t,
-			[]string{"#alpha", "#Beta", "#Foo", "#foo", "#same", "#same"},
-			listPaths(items),
-		)
-		// 同名は ID 順
-		assert.Equal(t, listIDSub, items[4].ID)
-		assert.Equal(t, listIDKept, items[5].ID)
+		assert.NoError(t, err)
+		if assert.Len(t, items, 6) {
+			assert.Equal(
+				t,
+				[]string{"#alpha", "#Beta", "#Foo", "#foo", "#same", "#same"},
+				listPaths(items),
+			)
+			// 同名は ID 順
+			assert.Equal(t, listIDSub, items[4].ID)
+			assert.Equal(t, listIDKept, items[5].ID)
+		}
 	})
 }

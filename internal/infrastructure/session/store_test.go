@@ -42,11 +42,11 @@ func TestManualSession(t *testing.T) {
 
 		want := testManualSession()
 		path, err := ss.Save(want)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, filepath.IsAbs(path))
 
 		got, found, err := ss.Load(now)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, found)
 		// JSON 往復で monotonic clock が落ちるため、CreatedAt は時刻として比較する
 		assert.WithinDuration(t, want.CreatedAt, got.CreatedAt, 0)
@@ -58,11 +58,11 @@ func TestManualSession(t *testing.T) {
 		assert.Equal(t, want.Scopes, got.Scopes)
 
 		found, err = ss.Delete()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, found)
 
 		_, found, err = ss.Load(now)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found)
 	})
 
@@ -71,11 +71,11 @@ func TestManualSession(t *testing.T) {
 		ss := newTestSessionStore(t)
 
 		_, found, err := ss.Load(time.Now())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found)
 
 		found, err = ss.Delete()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found)
 	})
 
@@ -89,12 +89,12 @@ func TestManualSession(t *testing.T) {
 		require.NoError(t, err)
 
 		_, found, err := ss.Load(time.Now())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found, "expired session should be removed")
 
 		// 期限切れセッションは Load 時に削除される
 		_, found, err = ss.Load(time.Now())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.False(t, found)
 	})
 
@@ -108,7 +108,7 @@ func TestManualSession(t *testing.T) {
 		require.NoError(t, err)
 
 		_, found, err := ss.Load(time.Now())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.True(t, found)
 	})
 
@@ -120,11 +120,10 @@ func TestManualSession(t *testing.T) {
 		require.NoError(t, os.WriteFile(path, []byte("{broken"), sessionFilePerm))
 
 		_, _, err = ss.Load(time.Now())
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "run 'traq auth login --manual' again")
+		assert.ErrorContains(t, err, "run 'traq auth login --manual' again")
 
 		_, found, lerr := ss.Load(time.Now())
-		require.NoError(t, lerr)
+		assert.NoError(t, lerr)
 		assert.False(t, found, "broken session should be removed")
 	})
 
@@ -135,12 +134,12 @@ func TestManualSession(t *testing.T) {
 		noVerifier := testManualSession()
 		noVerifier.Verifier = ""
 		_, err := ss.Save(noVerifier)
-		require.Error(t, err)
+		assert.Error(t, err)
 
 		noState := testManualSession()
 		noState.State = ""
 		_, err = ss.Save(noState)
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 
 	t.Run("file perm", func(t *testing.T) {
@@ -148,9 +147,10 @@ func TestManualSession(t *testing.T) {
 		ss := newTestSessionStore(t)
 
 		path, err := ss.Save(testManualSession())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		info, err := os.Stat(path)
-		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(sessionFilePerm), info.Mode().Perm())
+		if assert.NoError(t, err) {
+			assert.Equal(t, os.FileMode(sessionFilePerm), info.Mode().Perm())
+		}
 	})
 }

@@ -2,6 +2,7 @@ package traq
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -34,14 +35,19 @@ type noRedirectRequest struct {
 	form   url.Values
 }
 
-func requestNoRedirect(t *testing.T, req noRedirectRequest) (*http.Response, string) {
+func requestNoRedirect(
+	t *testing.T,
+	req noRedirectRequest,
+) (*http.Response, string, error) {
 	t.Helper()
 	var body io.Reader
 	if req.form != nil {
 		body = strings.NewReader(req.form.Encode())
 	}
 	httpReq, err := http.NewRequestWithContext(t.Context(), req.method, req.url, body)
-	require.NoError(t, err)
+	if err != nil {
+		return nil, "", err
+	}
 	if req.form != nil {
 		httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -49,11 +55,18 @@ func requestNoRedirect(t *testing.T, req noRedirectRequest) (*http.Response, str
 		httpReq.AddCookie(req.sess)
 	}
 	resp, err := noRedirectClient.Do(httpReq)
-	require.NoError(t, err)
+	if err != nil {
+		return nil, "", err
+	}
 	raw, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
-	require.NoError(t, resp.Body.Close())
-	return resp, string(raw)
+	closeErr := resp.Body.Close()
+	if err != nil {
+		return nil, "", err
+	}
+	if closeErr != nil {
+		return nil, "", closeErr
+	}
+	return resp, string(raw), nil
 }
 
 // prepareOAuth は管理者セッションで OAuth2 公開クライアントを登録して client ID を返す。
@@ -104,7 +117,7 @@ func browserSimFunc(
 				return
 			}
 			if redirectURI != "" {
-				_, _ = requestNoRedirect(t, noRedirectRequest{
+				_, _, _ = requestNoRedirect(t, noRedirectRequest{
 					method: http.MethodGet,
 					url:    redirectURI,
 				})
@@ -114,14 +127,24 @@ func browserSimFunc(
 			obs.err = fmt.Errorf("failed to parse the authorize URL: %w", err)
 			return
 		}
-		require.NotEmpty(t, state)
-		require.NotEmpty(t, redirectURI)
+		if state == "" {
+			obs.err = errors.New("no state in the authorize URL")
+			return
+		}
+		if redirectURI == "" {
+			obs.err = errors.New("no redirect_uri in the authorize URL")
+			return
+		}
 
-		authzResp, authzBody := requestNoRedirect(t, noRedirectRequest{
+		authzResp, authzBody, err := requestNoRedirect(t, noRedirectRequest{
 			method: http.MethodGet,
 			url:    authorizeURL,
 			sess:   sess,
 		})
+		if err != nil {
+			obs.err = fmt.Errorf("authorize request failed: %w", err)
+			return
+		}
 		if authzResp.StatusCode != http.StatusFound {
 			obs.err = fmt.Errorf(
 				"authorize returned %d, expected 302: %s", authzResp.StatusCode, authzBody,
@@ -131,12 +154,16 @@ func browserSimFunc(
 		obs.consentLocation = authzResp.Header.Get("Location")
 		assert.True(t, strings.HasPrefix(obs.consentLocation, "/consent"))
 
-		decideResp, decideBody := requestNoRedirect(t, noRedirectRequest{
+		decideResp, decideBody, err := requestNoRedirect(t, noRedirectRequest{
 			method: http.MethodPost,
 			url:    aURL.Scheme + "://" + aURL.Host + "/api/v3/oauth2/authorize/decide",
 			sess:   sess,
 			form:   url.Values{"submit": {submit}},
 		})
+		if err != nil {
+			obs.err = fmt.Errorf("decide request failed: %w", err)
+			return
+		}
 		if decideResp.StatusCode != http.StatusFound {
 			obs.err = fmt.Errorf(
 				"decide returned %d, expected 302: %s", decideResp.StatusCode, decideBody,
@@ -159,10 +186,14 @@ func browserSimFunc(
 			assert.Equal(t, state, obs.state)
 		}
 
-		callbackResp, callbackBody := requestNoRedirect(t, noRedirectRequest{
+		callbackResp, callbackBody, err := requestNoRedirect(t, noRedirectRequest{
 			method: http.MethodGet,
 			url:    decision,
 		})
+		if err != nil {
+			obs.err = fmt.Errorf("callback request failed: %w", err)
+			return
+		}
 		wantStatus := http.StatusOK
 		if submit != "approve" {
 			wantStatus = http.StatusBadRequest
@@ -247,7 +278,7 @@ func TestService_BrowserLogin(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
-		require.NoError(t, res.err)
+		assert.NoError(t, res.err)
 		assert.Equal(t, auth.MethodOAuth, saved.Method)
 		assert.Equal(t, []string{auth.ScopeRead}, saved.Scope)
 		assert.Equal(t, "traq", saved.UserName)
@@ -258,8 +289,7 @@ func TestService_BrowserLogin(t *testing.T) {
 		// read スコープでは書き込みが事前検査で弾かれる
 		c := svc.WithToken(&ResolvedToken{Token: &saved, Source: "keychain"})
 		_, err := c.PostMessage(t.Context(), testGeneralChannelID(t), "should be rejected")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not have the 'write' scope")
+		assert.ErrorContains(t, err, "does not have the 'write' scope")
 	})
 
 	t.Run("write scope", func(t *testing.T) {
@@ -281,7 +311,7 @@ func TestService_BrowserLogin(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: "read,write", submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
-		require.NoError(t, res.err)
+		assert.NoError(t, res.err)
 		assert.Equal(t, []string{auth.ScopeRead, auth.ScopeWrite}, saved.Scope)
 	})
 
@@ -299,8 +329,7 @@ func TestService_BrowserLogin(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "deny"},
 		)
 		require.NoError(t, res.sim.err)
-		require.Error(t, res.err)
-		assert.Contains(t, res.err.Error(), "authorization was denied (access_denied)")
+		assert.ErrorContains(t, res.err, "authorization was denied (access_denied)")
 	})
 }
 
@@ -335,13 +364,14 @@ func TestService_Refresh(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
-		require.NoError(t, res.err)
-		require.NotEmpty(t, loggedIn.RefreshToken)
+		assert.NoError(t, res.err)
+		assert.NotEmpty(t, loggedIn.RefreshToken)
 
 		// 期限切れトークンの解決で refresh が走る
 		rt, err := svc.ResolveToken(t.Context(), "", "")
-		require.NoError(t, err)
-		assert.NotEqual(t, loggedIn.AccessToken, rt.Token.AccessToken)
+		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
+			assert.NotEqual(t, loggedIn.AccessToken, rt.Token.AccessToken)
+		}
 		assert.NotEqual(t, loggedIn.RefreshToken, refreshed.RefreshToken)
 	})
 
@@ -364,7 +394,7 @@ func TestService_Refresh(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
-		require.NoError(t, res.err)
+		assert.NoError(t, res.err)
 
 		// アクセストークンだけを壊すと GetMe の 401 リトライで refresh される
 		broken := loggedIn
@@ -373,8 +403,9 @@ func TestService_Refresh(t *testing.T) {
 		// Save が2回目として呼ばれる
 		ms.EXPECT().Save(gomock.Any()).Return("keychain", nil).Times(1)
 		me, err := c.GetMe(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "traq", me.Name)
+		if assert.NoError(t, err) && assert.NotNil(t, me) {
+			assert.Equal(t, "traq", me.Name)
+		}
 	})
 }
 
@@ -383,20 +414,22 @@ func TestService_ManualLogin(t *testing.T) {
 		t.Helper()
 		aURL, err := url.Parse(authorizeURL)
 		require.NoError(t, err)
-		require.Equal(t, auth.ManualRedirectURI, aURL.Query().Get("redirect_uri"))
+		assert.Equal(t, auth.ManualRedirectURI, aURL.Query().Get("redirect_uri"))
 
-		authzResp, _ := requestNoRedirect(t, noRedirectRequest{
+		authzResp, _, err := requestNoRedirect(t, noRedirectRequest{
 			method: http.MethodGet,
 			url:    authorizeURL,
 			sess:   sess,
 		})
+		require.NoError(t, err)
 		require.Equal(t, http.StatusFound, authzResp.StatusCode)
-		decideResp, _ := requestNoRedirect(t, noRedirectRequest{
+		decideResp, _, err := requestNoRedirect(t, noRedirectRequest{
 			method: http.MethodPost,
 			url:    aURL.Scheme + "://" + aURL.Host + "/api/v3/oauth2/authorize/decide",
 			sess:   sess,
 			form:   url.Values{"submit": {submit}},
 		})
+		require.NoError(t, err)
 		require.Equal(t, http.StatusFound, decideResp.StatusCode)
 		decision := decideResp.Header.Get("Location")
 		require.NotEmpty(t, decision)
@@ -435,14 +468,14 @@ func TestService_ManualLogin(t *testing.T) {
 
 		svc := NewService(testTraqOrigin, clientID, ms, mp)
 		authorizeURL, err := svc.StartManualLogin(auth.ScopeRead)
-		require.NoError(t, err)
-
-		decision := manualDecision(t, sess, "approve", authorizeURL)
-		got, venue, err := svc.CompleteManualLogin(t.Context(), decision)
-		require.NoError(t, err)
-		assert.Equal(t, "keychain", venue)
-		assert.Equal(t, auth.MethodOAuth, got.Method)
-		assert.Equal(t, saved, got)
+		if assert.NoError(t, err) {
+			decision := manualDecision(t, sess, "approve", authorizeURL)
+			got, venue, err := svc.CompleteManualLogin(t.Context(), decision)
+			assert.NoError(t, err)
+			assert.Equal(t, "keychain", venue)
+			assert.Equal(t, auth.MethodOAuth, got.Method)
+			assert.Equal(t, saved, got)
+		}
 	})
 
 	t.Run("denied", func(t *testing.T) {
@@ -459,14 +492,13 @@ func TestService_ManualLogin(t *testing.T) {
 
 		svc := NewService(testTraqOrigin, clientID, ms, mp)
 		authorizeURL, err := svc.StartManualLogin(auth.ScopeRead)
-		require.NoError(t, err)
-
-		decision := manualDecision(t, sess, "deny", authorizeURL)
-		// Load 前に deny が parse されるためセッションは読まれない
-		_ = mp
-		_, _, err = svc.CompleteManualLogin(t.Context(), decision)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "authorization was denied (access_denied)")
+		if assert.NoError(t, err) {
+			decision := manualDecision(t, sess, "deny", authorizeURL)
+			// Load 前に deny が parse されるためセッションは読まれない
+			_ = mp
+			_, _, err := svc.CompleteManualLogin(t.Context(), decision)
+			assert.ErrorContains(t, err, "authorization was denied (access_denied)")
+		}
 	})
 }
 
@@ -496,14 +528,14 @@ func TestService_LogoutOAuth(t *testing.T) {
 			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
-		require.NoError(t, res.err)
+		assert.NoError(t, res.err)
 
 		_, err := svc.Logout(t.Context())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		_, resp, err := svc.VerifyToken(t.Context(), saved.AccessToken)
-		require.Error(t, err)
-		require.NotNil(t, resp)
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		if assert.Error(t, err) && assert.NotNil(t, resp) {
+			assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		}
 	})
 }

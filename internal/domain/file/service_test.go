@@ -41,13 +41,14 @@ func TestService_Download(t *testing.T) {
 
 		dst := filepath.Join(t.TempDir(), "downloaded.txt")
 		res, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: fileID, Out: dst})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, dst, res.Path)
 		assert.Equal(t, int64(len(content)), res.Size)
 
 		got, err := os.ReadFile(dst)
-		require.NoError(t, err)
-		assert.Equal(t, content, string(got))
+		if assert.NoError(t, err) {
+			assert.Equal(t, content, string(got))
+		}
 	})
 
 	t.Run("invalid id", func(t *testing.T) {
@@ -56,8 +57,9 @@ func TestService_Download(t *testing.T) {
 
 		_, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: "not-a-uuid"})
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.Usage, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
 	})
 
 	t.Run("does not overwrite without force", func(t *testing.T) {
@@ -70,11 +72,12 @@ func TestService_Download(t *testing.T) {
 		require.NoError(t, os.WriteFile(dst, []byte("old"), 0o600))
 
 		_, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: fileID, Out: dst})
-		require.Error(t, err)
+		assert.Error(t, err)
 
 		got, err := os.ReadFile(dst)
-		require.NoError(t, err)
-		assert.Equal(t, "old", string(got))
+		if assert.NoError(t, err) {
+			assert.Equal(t, "old", string(got))
+		}
 	})
 
 	t.Run("overwrites with force", func(t *testing.T) {
@@ -88,7 +91,7 @@ func TestService_Download(t *testing.T) {
 
 		_, err := NewService(mc).
 			Download(t.Context(), DownloadOptions{FileID: fileID, Out: dst, Force: true})
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	})
 
 	t.Run("missing parent", func(t *testing.T) {
@@ -98,8 +101,7 @@ func TestService_Download(t *testing.T) {
 
 		dst := filepath.Join(t.TempDir(), "missing", "out.txt")
 		_, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: fileID, Out: dst})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "no such directory")
+		assert.ErrorContains(t, err, "no such directory")
 	})
 
 	t.Run("meta failure propagates", func(t *testing.T) {
@@ -109,6 +111,6 @@ func TestService_Download(t *testing.T) {
 
 		dst := filepath.Join(t.TempDir(), "out.txt")
 		_, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: fileID, Out: dst})
-		require.Error(t, err)
+		assert.Error(t, err)
 	})
 }

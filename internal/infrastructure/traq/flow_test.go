@@ -29,7 +29,7 @@ func TestService_LoginWithToken(t *testing.T) {
 
 		svc := NewService(testTraqOrigin, "test", ms, nil)
 		got, venue, err := svc.LoginWithToken(t.Context(), testBotToken)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Equal(t, "keychain", venue)
 		assert.Equal(t, auth.MethodBot, got.Method)
 		assert.Equal(t, testBotToken, got.AccessToken)
@@ -46,9 +46,10 @@ func TestService_LoginWithToken(t *testing.T) {
 		svc := NewService(testTraqOrigin, "test", ms, nil)
 		_, _, err := svc.LoginWithToken(t.Context(), "invalid")
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.General, ec.Code)
-		assert.Contains(t, err.Error(), "the token was rejected")
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
+		assert.ErrorContains(t, err, "the token was rejected")
 	})
 }
 
@@ -76,12 +77,13 @@ func TestService_Logout(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = svc.Logout(t.Context())
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		_, err = svc.Logout(t.Context())
 		var ec *exit.Error
-		require.ErrorAs(t, err, &ec)
-		assert.Equal(t, exit.AuthRequired, ec.Code)
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.AuthRequired, ec.Code)
+		}
 	})
 }
 
@@ -92,12 +94,14 @@ func TestService_Status(t *testing.T) {
 
 		svc := NewService(testTraqOrigin, "test", nil, nil)
 		st, err := svc.Status(t.Context(), "", testBotToken)
-		require.NoError(t, err)
-		assert.Equal(t, "environment", st.Source)
-		require.NoError(t, st.VerifyErr)
-		require.NotNil(t, st.Me)
-		assert.True(t, st.Me.Bot)
-		assert.Equal(t, st.Me.Id, st.Token.UserID)
+		if assert.NoError(t, err) {
+			assert.Equal(t, "environment", st.Source)
+			assert.NoError(t, st.VerifyErr)
+			if assert.NotNil(t, st.Me) {
+				assert.True(t, st.Me.Bot)
+				assert.Equal(t, st.Me.Id, st.Token.UserID)
+			}
+		}
 	})
 
 	t.Run("invalid token verify error", func(t *testing.T) {
@@ -106,8 +110,8 @@ func TestService_Status(t *testing.T) {
 
 		svc := NewService(testTraqOrigin, "test", nil, nil)
 		st, err := svc.Status(t.Context(), "invalid", "")
-		require.NoError(t, err, "Status returns VerifyErr instead of error for bad tokens")
-		require.Error(t, st.VerifyErr)
+		assert.NoError(t, err, "Status returns VerifyErr instead of error for bad tokens")
+		assert.Error(t, st.VerifyErr)
 	})
 }
 
@@ -132,17 +136,20 @@ func TestClient_GetFile(t *testing.T) {
 
 		c := testBotClient(t)
 		meta, err := c.GetFileMeta(t.Context(), info.Id)
-		require.NoError(t, err)
-		assert.Equal(t, info.Id, meta.Id)
+		if assert.NoError(t, err) && assert.NotNil(t, meta) {
+			assert.Equal(t, info.Id, meta.Id)
+		}
 
 		tmp, err := c.GetFile(t.Context(), info.Id)
-		require.NoError(t, err)
-		defer func() {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
-		}()
-		got, err := os.ReadFile(tmp.Name())
-		require.NoError(t, err)
-		assert.Equal(t, content, got)
+		if assert.NoError(t, err) && assert.NotNil(t, tmp) {
+			defer func() {
+				_ = tmp.Close()
+				_ = os.Remove(tmp.Name())
+			}()
+			got, err := os.ReadFile(tmp.Name())
+			if assert.NoError(t, err) {
+				assert.Equal(t, content, got)
+			}
+		}
 	})
 }

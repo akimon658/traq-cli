@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPKCE(t *testing.T) {
@@ -14,7 +13,7 @@ func TestPKCE(t *testing.T) {
 	t.Run("new", func(t *testing.T) {
 		t.Parallel()
 		pk, err := NewPKCE()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.Len(t, pk.Verifier, 64)
 		for _, r := range pk.Verifier {
 			assert.True(t, strings.ContainsRune(pkceAlphabet, r),
@@ -23,7 +22,7 @@ func TestPKCE(t *testing.T) {
 		assert.NotEmpty(t, pk.Challenge, "challenge is empty")
 		assert.NotEmpty(t, pk.State, "state is empty")
 		other, err := NewPKCE()
-		require.NoError(t, err)
+		assert.NoError(t, err)
 		assert.NotEqual(t, pk.Verifier, other.Verifier, "PKCE values should be random")
 		assert.NotEqual(t, pk.State, other.State, "PKCE values should be random")
 	})

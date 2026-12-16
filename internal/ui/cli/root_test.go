@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/akimon658/traq-cli/internal/foundation/config"
 )
@@ -23,8 +22,9 @@ func TestCommandAliases(t *testing.T) {
 		t.Run(alias, func(t *testing.T) {
 			t.Parallel()
 			cmd, _, err := newRootCmd(config.NewEnv, nil).Find([]string{alias})
-			require.NoError(t, err)
-			assert.Equal(t, want, cmd.Name())
+			if assert.NoError(t, err) && assert.NotNil(t, cmd) {
+				assert.Equal(t, want, cmd.Name())
+			}
 		})
 	}
 }

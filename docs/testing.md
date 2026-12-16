@@ -23,3 +23,22 @@
   - 例: `TestService_List`、`TestClient_ResolveChannelID`、`TestWriteMessageList`、`TestValidateFileID`
   - 同一対象を `TestMessageList` / `TestMessageListLimitSummary` のように分割しない
 - 実 traQ を使うテストは `internal/infrastructure/traq` の `traq_test.go` の `TestMain` が起動する compose スタックを使い、`-short` ではスキップする
+
+## アサーション (`require` と `assert` の使い分け)
+
+`require` はテストの前提が崩れて続行できない箇所で即座に fail させるために使い、テストで検証したい事柄そのものは `assert` で検証する。
+
+- `require` を使う箇所（準備段階・前提条件）
+  - 一時ファイル・ディレクトリ・フィクスチャの作成（`os.WriteFile`・`os.MkdirAll`・`os.CreateTemp` など）
+  - テスト用サーバー・クライアント・ハーネスの構築やヘルパー内の前提チェック
+  - 検証対象の操作より前に必要な事前状態づくり（例: ログアウト検証前のログイン、期限切れデータの事前保存、検索検証前のメッセージ投稿など）
+- `assert` を使う箇所（検証対象そのもの）
+  - テスト対象 (SUT) の戻り値・副作用・エラー有無 (`assert.NoError` / `assert.Error` / `assert.ErrorIs` / `assert.ErrorAs` など) を含むすべての検証
+  - SUT が出力したファイルの存在・権限・内容を `os.Stat` や `os.ReadFile` で確認する処理も副作用の検証にあたるため、`if assert.NoError(t, err) { ... }` を使う
+  - 1つの検証が失敗しても同一テスト内の独立した他の検証を継続でき、原因をまとめて把握できる
+- 検証フェーズでパニックを防ぐ書き方
+  - 後続行でポインタ参照やスライス添字アクセス・エラー型のフィールド参照を行う場合も `require` に頼らず、専用マッチャや `if assert.XXX(...)` でガードする
+    - エラー文言の検証: `assert.ErrorContains(t, err, "...")`
+    - エラー型とフィールドの検証: `if assert.ErrorAs(t, err, &ec) { assert.Equal(t, exit.Usage, ec.Code) }`
+    - ポインタ・スライス要素の検証: `if assert.NotNil(t, msg) { ... }` / `if assert.Len(t, items, 1) { ... }`
+- 別 goroutine や `t.Cleanup` 内では `t.FailNow()` を呼ぶ `require` は使わない
