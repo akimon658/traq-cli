@@ -117,10 +117,12 @@ traq message search [word] [flags]
 | `--has-image` / `--has-video` / `--has-audio` | - | 添付種別で絞る |
 | `--limit <n>` | 10 | 取得件数 (1–100) |
 | `--offset <n>` | 0 | 読み飛ばす件数 (0–9900) |
-| `--sort <key>` | `-createdAt` | `createdAt` / `-createdAt` / `updatedAt` / `-updatedAt` |
+| `--sort <key>` | `created` | 取得の基準 (`created` / `updated`) |
+| `--order asc\|desc` | `desc` | 取得順 (`asc` は古い順、`desc` は新しい順) |
 
 - 真偽値フィルタは指定したときだけ有効 (`--bot=false` で偽のみに絞る)。
 - 検索結果は総ヒット数つきで表示される。
+- 取得順は `--sort` (created / updated) と `--order` (asc / desc) で決まり、表示は常に古い順になる。既定は `--sort created --order desc` (新しい順)。
 
 ## file
 

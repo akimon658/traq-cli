@@ -18,6 +18,8 @@ func TestMessageSearchInvalidFlags(t *testing.T) {
 		"offset-neg":   {"message", "search", "foo", "--offset=-1"},
 		"offset-high":  {"message", "search", "foo", "--offset", "9901"},
 		"sort":         {"message", "search", "foo", "--sort", "asc"},
+		"sort-raw":     {"message", "search", "foo", "--sort=-createdAt"},
+		"order":        {"message", "search", "foo", "--order", "up"},
 		"after":        {"message", "search", "foo", "--after", "not-a-time"},
 		"before":       {"message", "search", "foo", "--before", "not-a-time"},
 		"citation":     {"message", "search", "foo", "--citation", "not-a-uuid"},

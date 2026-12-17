@@ -36,6 +36,7 @@ type SearchOptions struct {
 	Limit          int
 	Offset         int
 	Sort           string
+	Order          string
 }
 
 // ListResult は message list の結果。表示に必要な解決は view が traq.Client 経由で行う。
@@ -57,6 +58,7 @@ type SearchResult struct {
 	Limit     int
 	Offset    int
 	Sort      string
+	Order     string
 	TotalHits int64
 	Msgs      []traq.Message
 }

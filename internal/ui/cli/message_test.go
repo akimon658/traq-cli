@@ -185,6 +185,51 @@ func TestMessageSearch(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("default sort and order", func(t *testing.T) {
+		t.Parallel()
+		var gotQuery traq.SearchQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
+				return &gotraq.MessageSearchResult{
+					TotalHits: 1,
+					Hits:      []gotraq.Message{{Id: "m1", Content: "hello foo"}},
+				}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, "createdAt", gotQuery.Sort)
+	})
+
+	t.Run("explicit sort and order", func(t *testing.T) {
+		t.Parallel()
+		var gotQuery traq.SearchQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
+				return &gotraq.MessageSearchResult{
+					TotalHits: 1,
+					Hits:      []gotraq.Message{{Id: "m1", Content: "hello foo"}},
+				}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "search", "foo", "--sort", "updated", "--order", "asc",
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, "-updatedAt", gotQuery.Sort)
+	})
+
 	t.Run("flexible after and before flags", func(t *testing.T) {
 		t.Parallel()
 		wantAfter := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.Local)

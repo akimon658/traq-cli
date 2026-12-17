@@ -1,8 +1,6 @@
 package message
 
 import (
-	"fmt"
-
 	"uuid"
 
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
@@ -41,13 +39,12 @@ func ValidateSearchOptions(word string, opts SearchOptions) error {
 		return exit.Usagef("--offset must be between 0 and %d", MaxSearchOffset)
 	}
 	switch opts.Sort {
-	case "createdAt", "-createdAt", "updatedAt", "-updatedAt":
+	case "created", "updated":
 	default:
-		return exit.UsageError(
-			fmt.Errorf(
-				`--sort must be one of "createdAt", "-createdAt", "updatedAt", "-updatedAt"`,
-			),
-		)
+		return exit.Usagef(`--sort must be "created" or "updated"`)
+	}
+	if opts.Order != "asc" && opts.Order != "desc" {
+		return exit.Usagef(`--order must be "asc" or "desc"`)
 	}
 	if opts.Citation != "" {
 		if _, err := uuid.Parse(opts.Citation); err != nil {
