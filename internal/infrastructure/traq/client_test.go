@@ -159,7 +159,7 @@ func TestClient_SearchMessages(t *testing.T) {
 
 		var hits []string
 		assert.Eventually(t, func() bool {
-			res, err := c.SearchMessages(ctx, dtraq.SearchQuery{Limit: 10, Sort: "-createdAt"})
+			res, err := c.SearchMessages(ctx, dtraq.SearchQuery{Limit: 10, Sort: "createdAt"})
 			if err != nil {
 				t.Logf("search retry: %v", err)
 				return false

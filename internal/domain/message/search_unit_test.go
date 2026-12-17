@@ -16,7 +16,9 @@ import (
 )
 
 func validSearchOptions() SearchOptions {
-	return SearchOptions{Limit: 10, Offset: 0, Sort: DefaultSearchSort}
+	return SearchOptions{
+		Limit: 10, Offset: 0, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+	}
 }
 
 func TestService_Search(t *testing.T) {
@@ -41,10 +43,28 @@ func TestService_Search(t *testing.T) {
 	t.Run("invalid flags", func(t *testing.T) {
 		t.Parallel()
 		cases := map[string]SearchOptions{
-			"limit-low":  {Limit: 0, Sort: DefaultSearchSort},
-			"limit-high": {Limit: 101, Sort: DefaultSearchSort},
-			"sort":       {Limit: 10, Sort: "asc"},
-			"citation":   {Limit: 10, Sort: DefaultSearchSort, Citation: "not-a-uuid"},
+			"limit-low": {
+				Limit: 0, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+			},
+			"limit-high": {
+				Limit: 101, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+			},
+			"sort-invalid": {
+				Limit: 10, Sort: "asc", Order: DefaultSearchOrder,
+			},
+			"sort-raw": {
+				Limit: 10, Sort: "-createdAt", Order: DefaultSearchOrder,
+			},
+			"order-invalid": {
+				Limit: 10, Sort: DefaultSearchSort, Order: "up",
+			},
+			"order-empty": {
+				Limit: 10, Sort: DefaultSearchSort, Order: "",
+			},
+			"citation": {
+				Limit: 10, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+				Citation: "not-a-uuid",
+			},
 		}
 		for name, opts := range cases {
 			t.Run(name, func(t *testing.T) {
@@ -99,6 +119,46 @@ func TestService_Search(t *testing.T) {
 		res, err := NewService(mc).Search(t.Context(), "foo", validSearchOptions())
 		assert.NoError(t, err)
 		assert.Empty(t, res.Msgs)
+	})
+
+	t.Run("sort and order mapping", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			name    string
+			sort    string
+			order   string
+			wantAPI string
+		}{
+			{"created desc", "created", "desc", "createdAt"},
+			{"created asc", "created", "asc", "-createdAt"},
+			{"updated desc", "updated", "desc", "updatedAt"},
+			{"updated asc", "updated", "asc", "-updatedAt"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				var gotQuery traq.SearchQuery
+				mc := traq.NewMockClient(gomock.NewController(t))
+				mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(
+						_ context.Context,
+						q traq.SearchQuery,
+					) (*gotraq.MessageSearchResult, error) {
+						gotQuery = q
+						return hits, nil
+					},
+				)
+
+				opts := validSearchOptions()
+				opts.Sort = tc.sort
+				opts.Order = tc.order
+				res, err := NewService(mc).Search(t.Context(), "foo", opts)
+				assert.NoError(t, err)
+				assert.Equal(t, tc.wantAPI, gotQuery.Sort)
+				assert.Equal(t, tc.sort, res.Sort)
+				assert.Equal(t, tc.order, res.Order)
+			})
+		}
 	})
 
 	t.Run("word and time options mapping", func(t *testing.T) {

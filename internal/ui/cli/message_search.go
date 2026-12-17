@@ -31,6 +31,7 @@ func newMessageSearchCmd(
 		limit          int
 		offset         int
 		sort           string
+		order          string
 	)
 	searchCmd := &cobra.Command{
 		Use:   "search [word]",
@@ -41,7 +42,13 @@ func newMessageSearchCmd(
 --in はチャンネル UUID、または "#general/a/b" 形式のチャンネルパスで指定します ("#" は省略可、パスは大文字・小文字を区別しません)。
 --from / --to はユーザー UUID、または "@name" / "name" 形式で指定します ("@" は省略可、ユーザー名は大文字・小文字を区別しません)。
 --after / --before は RFC3339 形式のほか、タイムゾーン省略の日時 (YYYY-MM-DD[T ]HH:MM[:SS]) や日付のみ (YYYY-MM-DD) で指定できます (タイムゾーン省略時はローカルタイムゾーン、日付のみはその日の 00:00:00)。
-真偽値フィルタ (--bot 等) は指定したときのみ有効になり、--bot=false のように明示すると偽のものだけに絞ります。`,
+真偽値フィルタ (--bot 等) は指定したときのみ有効になり、--bot=false のように明示すると偽のものだけに絞ります。
+
+メッセージは常に古い順 (時系列) に表示されますが、取得順は --sort と --order で指定できます。
+--sort は created / updated のどちらを基準にするかを指定し、--order は asc (古い順) / desc (新しい順) を指定します。
+既定は --sort created --order desc (新しい順) のため、初期状態では最新の --limit 件を取得して表示します。
+さらに古いメッセージは --offset を進めてください (offset は取得順が基準です)。
+例: 最新10件の次に古い10件は --offset 10`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MaximumNArgs(1)(cmd, args); err != nil {
 				return exit.UsageError(err)
@@ -71,6 +78,7 @@ func newMessageSearchCmd(
 				Limit:          limit,
 				Offset:         offset,
 				Sort:           sort,
+				Order:          order,
 			}
 			if err := message.ValidateSearchOptions(word, opts); err != nil {
 				return err
@@ -95,6 +103,7 @@ func newMessageSearchCmd(
 					Limit:     res.Limit,
 					Offset:    res.Offset,
 					Sort:      res.Sort,
+					Order:     res.Order,
 					TotalHits: res.TotalHits,
 					Msgs:      res.Msgs,
 				}.Build(),
@@ -118,7 +127,9 @@ func newMessageSearchCmd(
 	searchCmd.Flags().IntVar(&limit, "limit", message.DefaultSearchLimit, "取得する件数 (1-100)")
 	searchCmd.Flags().IntVar(&offset, "offset", 0, "読み飛ばす件数 (0-9900)")
 	searchCmd.Flags().
-		StringVar(&sort, "sort", message.DefaultSearchSort, "取得する順序 (createdAt,-createdAt,updatedAt,-updatedAt)")
+		StringVar(&sort, "sort", message.DefaultSearchSort, "取得する基準 (created または updated)")
+	searchCmd.Flags().
+		StringVar(&order, "order", message.DefaultSearchOrder, "取得する順序 (asc または desc)")
 	return searchCmd
 }
 

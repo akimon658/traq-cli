@@ -88,6 +88,7 @@ type SearchViewParams struct {
 	Limit     int
 	Offset    int
 	Sort      string
+	Order     string
 	TotalHits int64
 	Msgs      []traq.Message
 }
@@ -114,7 +115,7 @@ func (p ListViewParams) Build() MessageList {
 // Build は SearchViewParams から MessageList を作る。
 func (p SearchViewParams) Build() MessageList {
 	return MessageList{
-		Label: p.Label, Limit: p.Limit, Offset: p.Offset, Sort: p.Sort,
+		Label: p.Label, Limit: p.Limit, Offset: p.Offset, Sort: p.Sort, Order: p.Order,
 		TotalHits: optional.Some(p.TotalHits),
 		Msgs:      p.Msgs,
 	}
@@ -138,8 +139,8 @@ func (r *MessageRenderer) WriteMessageList(
 
 	if total, err := ml.TotalHits.Take(); err == nil {
 		if _, err := fmt.Fprintf(
-			w, "%s (全%d件中 %d件 limit=%d offset=%d sort=%s)\n\n",
-			ml.Label, total, len(msgs), ml.Limit, ml.Offset, ml.Sort,
+			w, "%s (全%d件中 %d件 limit=%d offset=%d sort=%s order=%s)\n\n",
+			ml.Label, total, len(msgs), ml.Limit, ml.Offset, ml.Sort, ml.Order,
 		); err != nil {
 			return err
 		}

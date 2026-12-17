@@ -537,14 +537,17 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "search \"foo\"", Limit: 10, Offset: 0, Sort: "-createdAt",
+			Label: "search \"foo\"", Limit: 10, Offset: 0, Sort: "created", Order: "desc",
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello foo", CreatedAt: base, UpdatedAt: base},
 			},
 			TotalHits: optional.Some(total),
 		}))
 		out := buf.String()
-		assert.Contains(t, out, "search \"foo\" (全42件中 1件 limit=10 offset=0 sort=-createdAt)")
+		assert.Contains(
+			t, out,
+			"search \"foo\" (全42件中 1件 limit=10 offset=0 sort=created order=desc)",
+		)
 		assert.Contains(t, out, "hello foo")
 	})
 	t.Run("self mention", func(t *testing.T) {
