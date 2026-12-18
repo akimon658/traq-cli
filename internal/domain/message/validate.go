@@ -1,8 +1,6 @@
 package message
 
 import (
-	"uuid"
-
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
 
@@ -10,21 +8,13 @@ import (
 // 認証エラーより使い方の誤りを優先するため、cli は ResolveToken の前に呼ぶこと。
 func ValidateListOptions(opts ListOptions) error {
 	if opts.Limit < 1 {
-		return exit.Usagef("--limit must be at least 1")
+		return exit.Usagef("limit must be at least 1")
 	}
 	if opts.Offset < 0 {
-		return exit.Usagef("--offset must not be negative")
+		return exit.Usagef("offset must not be negative")
 	}
-	if opts.Order != "asc" && opts.Order != "desc" {
-		return exit.Usagef(`--order must be "asc" or "desc"`)
-	}
-	return nil
-}
-
-// ValidateMessageID はメッセージ ID が UUID であることを検証する。
-func ValidateMessageID(id string) error {
-	if _, err := uuid.Parse(id); err != nil {
-		return exit.Usagef("invalid message ID: %v", err)
+	if !opts.Order.Valid() {
+		return exit.Usagef(`order must be "asc" or "desc"`)
 	}
 	return nil
 }
@@ -33,23 +23,16 @@ func ValidateMessageID(id string) error {
 func ValidateSearchOptions(word string, opts SearchOptions) error {
 	_ = word
 	if opts.Limit < 1 || opts.Limit > MaxSearchLimit {
-		return exit.Usagef("--limit must be between 1 and %d", MaxSearchLimit)
+		return exit.Usagef("limit must be between 1 and %d", MaxSearchLimit)
 	}
 	if opts.Offset < 0 || opts.Offset > MaxSearchOffset {
-		return exit.Usagef("--offset must be between 0 and %d", MaxSearchOffset)
+		return exit.Usagef("offset must be between 0 and %d", MaxSearchOffset)
 	}
-	switch opts.Sort {
-	case "created", "updated":
-	default:
-		return exit.Usagef(`--sort must be "created" or "updated"`)
+	if !opts.Sort.Valid() {
+		return exit.Usagef(`sort must be "created" or "updated"`)
 	}
-	if opts.Order != "asc" && opts.Order != "desc" {
-		return exit.Usagef(`--order must be "asc" or "desc"`)
-	}
-	if opts.Citation != "" {
-		if _, err := uuid.Parse(opts.Citation); err != nil {
-			return exit.Usagef("invalid --citation: %v", err)
-		}
+	if !opts.Order.Valid() {
+		return exit.Usagef(`order must be "asc" or "desc"`)
 	}
 	return nil
 }

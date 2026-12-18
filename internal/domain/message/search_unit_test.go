@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
@@ -49,21 +50,12 @@ func TestService_Search(t *testing.T) {
 			"limit-high": {
 				Limit: 101, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
 			},
-			"sort-invalid": {
-				Limit: 10, Sort: "asc", Order: DefaultSearchOrder,
+			"offset-low": {
+				Limit: 10, Offset: -1, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
 			},
-			"sort-raw": {
-				Limit: 10, Sort: "-createdAt", Order: DefaultSearchOrder,
-			},
-			"order-invalid": {
-				Limit: 10, Sort: DefaultSearchSort, Order: "up",
-			},
-			"order-empty": {
-				Limit: 10, Sort: DefaultSearchSort, Order: "",
-			},
-			"citation": {
-				Limit: 10, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
-				Citation: "not-a-uuid",
+			"offset-high": {
+				Limit: 10, Offset: MaxSearchOffset + 1,
+				Sort: DefaultSearchSort, Order: DefaultSearchOrder,
 			},
 		}
 		for name, opts := range cases {
@@ -83,7 +75,7 @@ func TestService_Search(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#does-not-exist").
-			Return("", exit.Generalf("channel not found"))
+			Return(uuid.Nil(), exit.Generalf("channel not found"))
 
 		opts := validSearchOptions()
 		opts.In = "#does-not-exist"
@@ -124,15 +116,14 @@ func TestService_Search(t *testing.T) {
 	t.Run("sort and order mapping", func(t *testing.T) {
 		t.Parallel()
 		cases := []struct {
-			name    string
-			sort    string
-			order   string
-			wantAPI string
+			name  string
+			sort  traq.SearchSort
+			order traq.Order
 		}{
-			{"created desc", "created", "desc", "createdAt"},
-			{"created asc", "created", "asc", "-createdAt"},
-			{"updated desc", "updated", "desc", "updatedAt"},
-			{"updated asc", "updated", "asc", "-updatedAt"},
+			{"created desc", traq.SortCreated, traq.OrderDesc},
+			{"created asc", traq.SortCreated, traq.OrderAsc},
+			{"updated desc", traq.SortUpdated, traq.OrderDesc},
+			{"updated asc", traq.SortUpdated, traq.OrderAsc},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -154,10 +145,33 @@ func TestService_Search(t *testing.T) {
 				opts.Order = tc.order
 				res, err := NewService(mc).Search(t.Context(), "foo", opts)
 				assert.NoError(t, err)
-				assert.Equal(t, tc.wantAPI, gotQuery.Sort)
+				assert.Equal(t, tc.sort, gotQuery.Sort)
+				assert.Equal(t, tc.order, gotQuery.Order)
 				assert.Equal(t, tc.sort, res.Sort)
 				assert.Equal(t, tc.order, res.Order)
 			})
+		}
+	})
+
+	t.Run("citation mapping", func(t *testing.T) {
+		t.Parallel()
+		citation := uuid.MustParse("33333333-3333-3333-3333-333333333333")
+		var gotQuery traq.SearchQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
+				return hits, nil
+			},
+		)
+
+		opts := validSearchOptions()
+		opts.Citation = optional.Some(citation)
+		_, err := NewService(mc).Search(t.Context(), "foo", opts)
+		assert.NoError(t, err)
+		gotCitation, err := gotQuery.Citation.Take()
+		if assert.NoError(t, err) {
+			assert.Equal(t, citation, gotCitation)
 		}
 	})
 

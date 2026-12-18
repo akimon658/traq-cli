@@ -46,14 +46,14 @@ func TestClient_PostMessage(t *testing.T) {
 
 		channelID, err := c.ResolveChannelID(ctx, "#general")
 		require.NoError(t, err)
-		require.NotEmpty(t, channelID)
+		require.NotEqual(t, uuid.Nil(), channelID)
 
 		for _, tc := range []struct {
 			name   string
 			target string
 		}{
 			{"path", "#general"},
-			{"uuid", channelID},
+			{"uuid", channelID.String()},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
@@ -64,7 +64,7 @@ func TestClient_PostMessage(t *testing.T) {
 				if assert.NoError(t, err) && assert.NotNil(t, msg) {
 					assert.Equal(t, content, msg.Content)
 
-					got, err := c.GetMessage(ctx, msg.Id)
+					got, err := c.GetMessage(ctx, uuid.MustParse(msg.Id))
 					if assert.NoError(t, err) && assert.NotNil(t, got) {
 						assert.Equal(t, content, got.Content)
 					}
@@ -95,7 +95,7 @@ func TestClient_GetMessage(t *testing.T) {
 		posted, err := c.PostMessage(ctx, channelID, content)
 		require.NoError(t, err)
 
-		got, err := c.GetMessage(ctx, posted.Id)
+		got, err := c.GetMessage(ctx, uuid.MustParse(posted.Id))
 		if assert.NoError(t, err) && assert.NotNil(t, got) {
 			assert.Equal(t, content, got.Content)
 			assert.Equal(t, posted.Id, got.Id)
@@ -106,7 +106,7 @@ func TestClient_GetMessage(t *testing.T) {
 		t.Parallel()
 		requireTraqStack(t)
 
-		_, err := testBotClient(t).GetMessage(t.Context(), uuid.New().String())
+		_, err := testBotClient(t).GetMessage(t.Context(), uuid.New())
 		assert.Error(t, err)
 	})
 }
@@ -130,7 +130,7 @@ func TestClient_GetChannelMessages(t *testing.T) {
 		}
 
 		msgs, err := c.GetChannelMessages(ctx, channelID, dtraq.MessageQuery{
-			Limit: 100, Order: "desc",
+			Limit: 100, Order: dtraq.OrderDesc,
 		})
 		assert.NoError(t, err)
 		var got []string
@@ -159,7 +159,10 @@ func TestClient_SearchMessages(t *testing.T) {
 
 		var hits []string
 		assert.Eventually(t, func() bool {
-			res, err := c.SearchMessages(ctx, dtraq.SearchQuery{Limit: 10, Sort: "createdAt"})
+			res, err := c.SearchMessages(
+				ctx,
+				dtraq.SearchQuery{Limit: 10, Sort: dtraq.SortCreated, Order: dtraq.OrderDesc},
+			)
 			if err != nil {
 				t.Logf("search retry: %v", err)
 				return false
@@ -202,8 +205,8 @@ func TestClient_ResolveChannelID(t *testing.T) {
 		t.Parallel()
 		requireTraqStack(t)
 
-		id := uuid.New().String()
-		got, err := testBotClient(t).ResolveChannelID(t.Context(), id)
+		id := uuid.New()
+		got, err := testBotClient(t).ResolveChannelID(t.Context(), id.String())
 		assert.NoError(t, err)
 		assert.Equal(t, id, got)
 	})
@@ -214,7 +217,7 @@ func TestClient_ResolveChannelID(t *testing.T) {
 
 		got, err := testBotClient(t).ResolveChannelID(t.Context(), "#general")
 		assert.NoError(t, err)
-		assert.Equal(t, testGeneralChannelID(t), got)
+		assert.Equal(t, uuid.MustParse(testGeneralChannelID(t)), got)
 	})
 
 	t.Run("case-insensitive path", func(t *testing.T) {
@@ -223,7 +226,7 @@ func TestClient_ResolveChannelID(t *testing.T) {
 
 		got, err := testBotClient(t).ResolveChannelID(t.Context(), "#GENERAL")
 		assert.NoError(t, err)
-		assert.Equal(t, testGeneralChannelID(t), got)
+		assert.Equal(t, uuid.MustParse(testGeneralChannelID(t)), got)
 	})
 
 	t.Run("not found", func(t *testing.T) {

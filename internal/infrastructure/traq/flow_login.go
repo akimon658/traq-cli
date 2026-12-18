@@ -8,6 +8,8 @@ import (
 
 	gotraq "github.com/traPtitech/go-traq"
 
+	"github.com/moznion/go-optional"
+
 	"github.com/akimon658/traq-cli/internal/domain/auth"
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
@@ -18,21 +20,21 @@ import (
 func (s *Service) LoginWithToken(
 	ctx context.Context,
 	value string,
-) (auth.Token, string, error) {
+) (auth.Token, auth.Source, error) {
 	me, resp, err := s.api.MeAPI.GetMe(TokenContext(ctx, value)).Execute()
 	if err != nil {
 		apiErr := WrapError(err, resp)
 		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
-			return auth.Token{}, "", exit.GeneralError(
+			return auth.Token{}, 0, exit.GeneralError(
 				fmt.Errorf("the token was rejected: %s", apiErr.Error()),
 			)
 		}
-		return auth.Token{}, "", exit.GeneralError(apiErr)
+		return auth.Token{}, 0, exit.GeneralError(apiErr)
 	}
 	t := buildTokenFromMe(s.origin, value, me)
 	venue, err := s.store.Save(t)
 	if err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
 	return t, venue, nil
 }
@@ -43,16 +45,13 @@ type BrowserSession struct {
 	Callback     *CallbackServer
 	RedirectURI  string
 	AuthorizeURL string
-	Scopes       []string
+	Scopes       []auth.Scope
 }
 
 // PrepareBrowserLogin は PKCE 生成・コールバックサーバー起動・認可 URL 組み立てを行う。
 // 呼び出し元は AuthorizeURL を表示し、Callback.Wait でコードを待つこと。
-func (s *Service) PrepareBrowserLogin(scopeFlag string) (*BrowserSession, error) {
-	scopes, err := auth.NormalizeScopes(auth.ParseScopes(scopeFlag))
-	if err != nil {
-		return nil, exit.UsageError(err)
-	}
+func (s *Service) PrepareBrowserLogin(scopes []auth.Scope) (*BrowserSession, error) {
+	scopes = auth.NormalizeScopes(scopes)
 	pk, err := auth.NewPKCE()
 	if err != nil {
 		return nil, err
@@ -76,19 +75,26 @@ func (s *Service) PrepareBrowserLogin(scopeFlag string) (*BrowserSession, error)
 func (s *Service) FinishLogin(
 	ctx context.Context,
 	req FinishRequest,
-) (auth.Token, string, error) {
+) (auth.Token, auth.Source, error) {
 	resp, err := s.exchangeCode(ctx, req.Code, req.RedirectURI, req.Verifier)
 	if err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
-	scopeList := auth.ParseScopes(resp.Scope)
+	var scopeList []auth.Scope
+	if resp.Scope != "" {
+		parsed, err := auth.ParseScopes(resp.Scope)
+		if err != nil {
+			return auth.Token{}, 0, exit.GeneralError(err)
+		}
+		scopeList = parsed
+	}
 	if len(scopeList) == 0 {
 		scopeList = req.FallbackScopes
 	}
 
 	me, meResp, err := s.api.MeAPI.GetMe(TokenContext(ctx, resp.AccessToken)).Execute()
 	if err != nil {
-		return auth.Token{}, "", exit.GeneralError(WrapError(err, meResp))
+		return auth.Token{}, 0, exit.GeneralError(WrapError(err, meResp))
 	}
 	t := buildTokenFromMe(s.origin, resp.AccessToken, me)
 	t.RefreshToken = resp.RefreshToken
@@ -99,7 +105,7 @@ func (s *Service) FinishLogin(
 	}
 	venue, err := s.store.Save(t)
 	if err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
 	return t, venue, nil
 }
@@ -116,9 +122,9 @@ func buildTokenFromMe(origin, accessToken string, me *gotraq.MyUserDetail) auth.
 		IssuedAt:    time.Now(),
 	}
 	if me.Bot {
-		t.Method = auth.MethodBot
+		t.Method = optional.Some(auth.MethodBot)
 	} else {
-		t.Method = auth.MethodOAuth
+		t.Method = optional.Some(auth.MethodOAuth)
 	}
 	return t
 }

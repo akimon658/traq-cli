@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -53,29 +54,32 @@ func TestClient_ResolveUserIDs(t *testing.T) {
 	}
 
 	const (
-		aliceID       = "11111111-1111-1111-1111-111111111111"
-		botID         = "22222222-2222-2222-2222-222222222222"
-		passthroughID = "33333333-3333-3333-3333-333333333333"
+		aliceIDStr       = "11111111-1111-1111-1111-111111111111"
+		botIDStr         = "22222222-2222-2222-2222-222222222222"
+		passthroughIDStr = "33333333-3333-3333-3333-333333333333"
 	)
+	aliceID := uuid.MustParse(aliceIDStr)
+	botID := uuid.MustParse(botIDStr)
+	passthroughID := uuid.MustParse(passthroughIDStr)
 
 	cases := []struct {
 		name  string
 		input string
-		want  string
+		want  uuid.UUID
 	}{
 		{name: "exact with at", input: "@Alice", want: aliceID},
 		{name: "exact without at", input: "Alice", want: aliceID},
 		{name: "lowercase with at", input: "@alice", want: aliceID},
 		{name: "uppercase without at", input: "ALICE", want: aliceID},
 		{name: "bot lowercase", input: "@bot_traq-cli", want: botID},
-		{name: "uuid passthrough", input: passthroughID, want: passthroughID},
+		{name: "uuid passthrough", input: passthroughIDStr, want: passthroughID},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ids, err := newClient(t).ResolveUserIDs(t.Context(), []string{tc.input})
 			assert.NoError(t, err)
-			assert.Equal(t, []string{tc.want}, ids)
+			assert.Equal(t, []uuid.UUID{tc.want}, ids)
 		})
 	}
 

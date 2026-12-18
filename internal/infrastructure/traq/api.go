@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"uuid"
 
 	gotraq "github.com/traPtitech/go-traq"
 
@@ -60,10 +61,10 @@ func (s *Service) rawGetMe(
 // rawPostMessage はチャンネルにメッセージを投稿する。
 func (s *Service) rawPostMessage(
 	ctx context.Context,
-	channelID, content string,
+	channelID uuid.UUID, content string,
 ) (*gotraq.Message, *http.Response, error) {
 	return s.api.MessageAPI.
-		PostMessage(ctx, channelID).
+		PostMessage(ctx, channelID.String()).
 		PostMessageRequest(gotraq.PostMessageRequest{Content: content}).
 		Execute()
 }
@@ -71,14 +72,14 @@ func (s *Service) rawPostMessage(
 // rawGetChannelMessages はチャンネルのメッセージを取得する。
 func (s *Service) rawGetChannelMessages(
 	ctx context.Context,
-	channelID string,
+	channelID uuid.UUID,
 	q dtraq.MessageQuery,
 ) ([]gotraq.Message, *http.Response, error) {
-	req := s.api.MessageAPI.GetMessages(ctx, channelID).
+	req := s.api.MessageAPI.GetMessages(ctx, channelID.String()).
 		Limit(q.Limit).
 		Offset(q.Offset).
 		Inclusive(q.Inclusive).
-		Order(q.Order)
+		Order(q.Order.String())
 	q.Since.IfSome(func(v time.Time) {
 		req = req.Since(v)
 	})
@@ -86,6 +87,19 @@ func (s *Service) rawGetChannelMessages(
 		req = req.Until(v)
 	})
 	return req.Execute()
+}
+
+// apiSort は検索基準と取得順を traQ API の sort 文字列へ変換する。
+// traQ は "-" 接頭辞を古い順 (昇順)、なしを新しい順 (降順) として解釈する。
+func apiSort(sort dtraq.SearchSort, order dtraq.Order) string {
+	prefix := ""
+	if order == dtraq.OrderAsc {
+		prefix = "-"
+	}
+	if sort == dtraq.SortUpdated {
+		return prefix + "updatedAt"
+	}
+	return prefix + "createdAt"
 }
 
 // rawSearchMessages はメッセージを検索する。
@@ -96,7 +110,7 @@ func (s *Service) rawSearchMessages(
 	req := s.api.MessageAPI.SearchMessages(ctx).
 		Limit(q.Limit).
 		Offset(q.Offset).
-		Sort(q.Sort)
+		Sort(apiSort(q.Sort, q.Order))
 	q.Word.IfSome(func(v string) {
 		req = req.Word(v)
 	})
@@ -106,17 +120,17 @@ func (s *Service) rawSearchMessages(
 	q.Before.IfSome(func(v time.Time) {
 		req = req.Before(v)
 	})
-	q.In.IfSome(func(v string) {
-		req = req.In(v)
+	q.In.IfSome(func(v uuid.UUID) {
+		req = req.In(v.String())
 	})
-	q.To.IfSome(func(v []string) {
-		req = req.To(v)
+	q.To.IfSome(func(v []uuid.UUID) {
+		req = req.To(uuidStrings(v))
 	})
-	q.From.IfSome(func(v []string) {
-		req = req.From(v)
+	q.From.IfSome(func(v []uuid.UUID) {
+		req = req.From(uuidStrings(v))
 	})
-	q.Citation.IfSome(func(v string) {
-		req = req.Citation(v)
+	q.Citation.IfSome(func(v uuid.UUID) {
+		req = req.Citation(v.String())
 	})
 	q.Bot.IfSome(func(v bool) {
 		req = req.Bot(v)
@@ -177,21 +191,30 @@ func (s *Service) rawGetStamps(
 }
 
 func (s *Service) rawGetMessage(
-	ctx context.Context, messageID string,
+	ctx context.Context, messageID uuid.UUID,
 ) (*gotraq.Message, *http.Response, error) {
-	return s.api.MessageAPI.GetMessage(ctx, messageID).Execute()
+	return s.api.MessageAPI.GetMessage(ctx, messageID.String()).Execute()
 }
 
 func (s *Service) rawGetFileMeta(
-	ctx context.Context, fileID string,
+	ctx context.Context, fileID uuid.UUID,
 ) (*gotraq.FileInfo, *http.Response, error) {
-	return s.api.FileAPI.GetFileMeta(ctx, fileID).Execute()
+	return s.api.FileAPI.GetFileMeta(ctx, fileID.String()).Execute()
 }
 
 // rawGetFile はファイル本体を取得する。go-traq はレスポンス全体をメモリに読み込んだ上で
 // 一時ファイルに書き出すため、返り値のファイルは呼び出し側が Close と Remove を行うこと。
 func (s *Service) rawGetFile(
-	ctx context.Context, fileID string,
+	ctx context.Context, fileID uuid.UUID,
 ) (*os.File, *http.Response, error) {
-	return s.api.FileAPI.GetFile(ctx, fileID).Execute()
+	return s.api.FileAPI.GetFile(ctx, fileID.String()).Execute()
+}
+
+// uuidStrings は UUID のスライスを go-traq が受け取る文字列のスライスに変換する。
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
 }

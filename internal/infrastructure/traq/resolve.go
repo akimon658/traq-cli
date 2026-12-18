@@ -14,23 +14,27 @@ import (
 
 // ResolveChannelID はチャンネル指定 (UUID または "#general/a/b" 形式のパス) を ID に解決する。
 // チャンネルパスは大文字・小文字を区別しない。
-func (c *ClientImpl) ResolveChannelID(ctx context.Context, target string) (string, error) {
-	if _, err := uuid.Parse(target); err == nil {
-		return target, nil
+func (c *ClientImpl) ResolveChannelID(ctx context.Context, target string) (uuid.UUID, error) {
+	if id, err := uuid.Parse(target); err == nil {
+		return id, nil
 	}
 	path := strings.TrimPrefix(target, "#")
 	list, err := c.GetChannels(ctx, true)
 	if err != nil {
-		return "", err
+		return uuid.Nil(), err
 	}
 	channelID, err := FindByPath(list, path)
 	if err != nil {
-		return "", exit.GeneralError(err)
+		return uuid.Nil(), exit.GeneralError(err)
 	}
 	if channelID == "" {
-		return "", exit.Generalf("channel not found: %s", target)
+		return uuid.Nil(), exit.Generalf("channel not found: %s", target)
 	}
-	return channelID, nil
+	id, err := uuid.Parse(channelID)
+	if err != nil {
+		return uuid.Nil(), exit.Generalf("invalid channel ID %q: %v", channelID, err)
+	}
+	return id, nil
 }
 
 // GetChannelLabel はチャンネルIDから表示用ラベルを返す。
@@ -133,7 +137,7 @@ func (c *ClientImpl) GetSelfIDAndGroups(ctx context.Context) (string, map[string
 
 // ResolveUserIDs は UUID または @name/name を UUID に変換する。
 // ユーザー名は大文字・小文字を区別しない。
-func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]string, error) {
+func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]uuid.UUID, error) {
 	users, err := c.GetUsers(ctx)
 	if err != nil {
 		return nil, err
@@ -142,10 +146,10 @@ func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]str
 	for _, u := range users {
 		nameToID[strings.ToLower(u.Name)] = u.Id
 	}
-	ids := make([]string, 0, len(inputs))
+	ids := make([]uuid.UUID, 0, len(inputs))
 	for _, in := range inputs {
-		if _, err := uuid.Parse(in); err == nil {
-			ids = append(ids, in)
+		if parsed, err := uuid.Parse(in); err == nil {
+			ids = append(ids, parsed)
 			continue
 		}
 		name := strings.TrimPrefix(in, "@")
@@ -156,7 +160,11 @@ func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]str
 		if !ok {
 			return nil, fmt.Errorf("user not found: %s", in)
 		}
-		ids = append(ids, id)
+		parsed, err := uuid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("invalid user ID %q: %w", id, err)
+		}
+		ids = append(ids, parsed)
 	}
 	return ids, nil
 }

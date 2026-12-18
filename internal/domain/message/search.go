@@ -14,8 +14,8 @@ const (
 	DefaultSearchLimit = 10
 	MaxSearchLimit     = 100
 	MaxSearchOffset    = 9900
-	DefaultSearchSort  = "created"
-	DefaultSearchOrder = "desc"
+	DefaultSearchSort  = traq.SortCreated
+	DefaultSearchOrder = traq.OrderDesc
 )
 
 // Search はメッセージを検索する。
@@ -39,7 +39,8 @@ func (s *Service) Search(
 		HasAudio:       opts.HasAudio,
 		Limit:          int32(opts.Limit),
 		Offset:         int32(opts.Offset),
-		Sort:           apiSort(opts.Sort, opts.Order),
+		Sort:           opts.Sort,
+		Order:          opts.Order,
 	}
 	if word != "" {
 		q.Word = optional.Some(word)
@@ -65,9 +66,7 @@ func (s *Service) Search(
 		}
 		q.To = optional.Some(ids)
 	}
-	if opts.Citation != "" {
-		q.Citation = optional.Some(opts.Citation)
-	}
+	q.Citation = opts.Citation
 
 	result, err := s.api.SearchMessages(ctx, q)
 	if err != nil {
@@ -83,19 +82,6 @@ func (s *Service) Search(
 		TotalHits: result.TotalHits,
 		Msgs:      result.Hits,
 	}, nil
-}
-
-// apiSort は ValidateSearchOptions で検証済みの --sort / --order を traQ API の sort 文字列へ変換する。
-// traQ は "-" 接頭辞を古い順 (昇順)、なしを新しい順 (降順) として解釈する。
-func apiSort(sort, order string) string {
-	prefix := ""
-	if order == "asc" {
-		prefix = "-"
-	}
-	if sort == "updated" {
-		return prefix + "updatedAt"
-	}
-	return prefix + "createdAt"
 }
 
 // CleanUserInputs は StringSlice の空要素を取り除く。

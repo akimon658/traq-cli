@@ -74,7 +74,13 @@ func (s *Service) Refresh(ctx context.Context, prev auth.Token) (auth.Token, err
 		t.ExpiresAt = time.Time{}
 	}
 	if resp.Scope != "" {
-		t.Scope = auth.ParseScopes(resp.Scope)
+		scopes, err := auth.ParseScopes(resp.Scope)
+		if err != nil {
+			return auth.Token{}, err
+		}
+		if len(scopes) > 0 {
+			t.Scope = scopes
+		}
 	}
 	return t, nil
 }

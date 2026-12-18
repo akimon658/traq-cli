@@ -27,7 +27,7 @@ func testManualSession() auth.ManualSession {
 		RedirectURI: auth.ManualRedirectURI,
 		Origin:      "https://q.trap.jp",
 		ClientID:    "client-id",
-		Scopes:      []string{"read"},
+		Scopes:      []auth.Scope{auth.ScopeRead},
 		CreatedAt:   time.Now(),
 	}
 }
@@ -125,6 +125,23 @@ func TestManualSession(t *testing.T) {
 		_, found, lerr := ss.Load(time.Now())
 		assert.NoError(t, lerr)
 		assert.False(t, found, "broken session should be removed")
+	})
+
+	t.Run("unknown scope rejected", func(t *testing.T) {
+		t.Parallel()
+		ss := newTestSessionStore(t)
+		path, err := ss.Save(testManualSession())
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, []byte(`{
+			"verifier": "v",
+			"state": "s",
+			"redirectURI": "http://127.0.0.1/callback",
+			"scopes": ["manage_bot"],
+			"createdAt": "2026-10-17T10:00:00Z"
+		}`), sessionFilePerm))
+
+		_, _, err = ss.Load(time.Now())
+		assert.ErrorContains(t, err, "run 'traq auth login --manual' again")
 	})
 
 	t.Run("rejects incomplete", func(t *testing.T) {

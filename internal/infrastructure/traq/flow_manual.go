@@ -10,7 +10,7 @@ import (
 )
 
 // StartManualLogin は --manual のセッションを保存し、認可 URL を返す。
-func (s *Service) StartManualLogin(scopeFlag string) (string, error) {
+func (s *Service) StartManualLogin(scopes []auth.Scope) (string, error) {
 	if s.clientID == "" {
 		return "", exit.UsageError(
 			errors.New(
@@ -18,10 +18,7 @@ func (s *Service) StartManualLogin(scopeFlag string) (string, error) {
 			),
 		)
 	}
-	scopes, err := auth.NormalizeScopes(auth.ParseScopes(scopeFlag))
-	if err != nil {
-		return "", exit.UsageError(err)
-	}
+	scopes = auth.NormalizeScopes(scopes)
 	pk, err := auth.NewPKCE()
 	if err != nil {
 		return "", err
@@ -45,25 +42,25 @@ func (s *Service) StartManualLogin(scopeFlag string) (string, error) {
 func (s *Service) CompleteManualLogin(
 	ctx context.Context,
 	callback string,
-) (auth.Token, string, error) {
+) (auth.Token, auth.Source, error) {
 	code, state, denied, err := auth.ParseCallback(callback)
 	if err != nil {
-		return auth.Token{}, "", exit.UsageError(err)
+		return auth.Token{}, 0, exit.UsageError(err)
 	}
 	if denied != nil {
-		return auth.Token{}, "", exit.GeneralError(denied)
+		return auth.Token{}, 0, exit.GeneralError(denied)
 	}
 	sess, found, err := s.sessions.Load(time.Now())
 	if err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
 	if !found {
-		return auth.Token{}, "", exit.AuthRequiredError(
+		return auth.Token{}, 0, exit.AuthRequiredError(
 			errors.New("no pending manual login: run 'traq auth login --manual' first"),
 		)
 	}
 	if state != "" && state != sess.State {
-		return auth.Token{}, "", exit.GeneralError(errors.New(
+		return auth.Token{}, 0, exit.GeneralError(errors.New(
 			"authorization callback state mismatch; " +
 				"re-run 'traq auth login --manual' and use the new URL",
 		))
@@ -90,11 +87,11 @@ func (s *Service) CompleteManualLogin(
 		},
 	)
 	if err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
 	// 認可コードは 1 回限りなので、トークン保存まで成功したらセッションを消す
 	if _, err := s.sessions.Delete(); err != nil {
-		return auth.Token{}, "", err
+		return auth.Token{}, 0, err
 	}
 	return t, venue, nil
 }

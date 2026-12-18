@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	gotraq "github.com/traPtitech/go-traq"
@@ -17,12 +18,14 @@ import (
 func TestMessageSend(t *testing.T) {
 	t.Parallel()
 
+	channelID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
-		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").Return(
-			&gotraq.Message{Id: "m1", ChannelId: "c1", Content: "hello"}, nil,
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().PostMessage(gomock.Any(), channelID, "hello").Return(
+			&gotraq.Message{Id: "m1", ChannelId: channelID.String(), Content: "hello"}, nil,
 		)
 		stubEnrichment(mc)
 
@@ -36,7 +39,7 @@ func TestMessageSend(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#does-not-exist").
-			Return("", exit.Generalf("channel not found: %s", "#does-not-exist"))
+			Return(uuid.Nil(), exit.Generalf("channel not found: %s", "#does-not-exist"))
 
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil), "message", "send", "#does-not-exist", "hello",
@@ -52,11 +55,12 @@ func TestMessageGet(t *testing.T) {
 	t.Parallel()
 
 	const messageID = "33333333-3333-3333-3333-333333333333"
+	messageUUID := uuid.MustParse(messageID)
 
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().GetMessage(gomock.Any(), messageID).
+		mc.EXPECT().GetMessage(gomock.Any(), messageUUID).
 			Return(&gotraq.Message{Id: messageID, ChannelId: "c1", Content: "hello"}, nil)
 		mc.EXPECT().GetChannelLabel(gomock.Any(), "c1").Return("#general")
 		stubEnrichment(mc)
@@ -70,7 +74,7 @@ func TestMessageGet(t *testing.T) {
 	t.Run("not found propagates", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().GetMessage(gomock.Any(), messageID).
+		mc.EXPECT().GetMessage(gomock.Any(), messageUUID).
 			Return(nil, exit.Generalf("traQ API error (HTTP 404)"))
 
 		_, err := runCLIWithResolver(
@@ -86,12 +90,16 @@ func TestMessageGet(t *testing.T) {
 func TestMessageList(t *testing.T) {
 	t.Parallel()
 
+	channelID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
-		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).
-			Return([]gotraq.Message{{Id: "m1", ChannelId: "c1", Content: "hello"}}, nil)
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).
+			Return([]gotraq.Message{
+				{Id: "m1", ChannelId: channelID.String(), Content: "hello"},
+			}, nil)
 		stubEnrichment(mc)
 
 		_, err := runCLIWithResolver(
@@ -101,17 +109,40 @@ func TestMessageList(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("explicit order", func(t *testing.T) {
+		t.Parallel()
+		var gotQuery traq.MessageQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ uuid.UUID, q traq.MessageQuery) ([]gotraq.Message, error) {
+				gotQuery = q
+				return []gotraq.Message{}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "list", "#general", "--order", "asc", "--show-unread=false",
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, traq.OrderAsc, gotQuery.Order)
+	})
+
 	t.Run("flexible since and until flags", func(t *testing.T) {
 		t.Parallel()
 		wantSince := time.Date(2026, time.January, 2, 0, 0, 0, 0, time.Local)
 		wantUntil := time.Date(2026, time.January, 3, 15, 4, 0, 0, time.Local)
 		var gotQuery traq.MessageQuery
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
-		mc.EXPECT().GetChannelMessages(gomock.Any(), "c1", gomock.Any()).DoAndReturn(
-			func(_ context.Context, _ string, q traq.MessageQuery) ([]gotraq.Message, error) {
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ uuid.UUID, q traq.MessageQuery) ([]gotraq.Message, error) {
 				gotQuery = q
-				return []gotraq.Message{{Id: "m1", ChannelId: "c1", Content: "hello"}}, nil
+				return []gotraq.Message{
+					{Id: "m1", ChannelId: channelID.String(), Content: "hello"},
+				}, nil
 			},
 		)
 		stubEnrichment(mc)
@@ -137,7 +168,7 @@ func TestMessageList(t *testing.T) {
 	t.Run("unread-only with no unread", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
 		mc.EXPECT().GetMyUnreadChannels(gomock.Any()).Return([]gotraq.UnreadChannel{}, nil)
 		mc.EXPECT().Origin().Return("https://q.trap.jp").AnyTimes()
 
@@ -152,7 +183,7 @@ func TestMessageList(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#does-not-exist").
-			Return("", exit.Generalf("channel not found"))
+			Return(uuid.Nil(), exit.Generalf("channel not found"))
 
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil),
@@ -204,7 +235,8 @@ func TestMessageSearch(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
 		)
 		assert.NoError(t, err)
-		assert.Equal(t, "createdAt", gotQuery.Sort)
+		assert.Equal(t, traq.SortCreated, gotQuery.Sort)
+		assert.Equal(t, traq.OrderDesc, gotQuery.Order)
 	})
 
 	t.Run("explicit sort and order", func(t *testing.T) {
@@ -227,7 +259,8 @@ func TestMessageSearch(t *testing.T) {
 			"message", "search", "foo", "--sort", "updated", "--order", "asc",
 		)
 		assert.NoError(t, err)
-		assert.Equal(t, "-updatedAt", gotQuery.Sort)
+		assert.Equal(t, traq.SortUpdated, gotQuery.Sort)
+		assert.Equal(t, traq.OrderAsc, gotQuery.Order)
 	})
 
 	t.Run("flexible after and before flags", func(t *testing.T) {
@@ -264,11 +297,35 @@ func TestMessageSearch(t *testing.T) {
 		}
 	})
 
+	t.Run("citation flag", func(t *testing.T) {
+		t.Parallel()
+		citation := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+		var gotQuery traq.SearchQuery
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, q traq.SearchQuery) (*gotraq.MessageSearchResult, error) {
+				gotQuery = q
+				return &gotraq.MessageSearchResult{}, nil
+			},
+		)
+		stubEnrichment(mc)
+
+		_, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "search", "foo", "--citation", citation.String(),
+		)
+		assert.NoError(t, err)
+		got, err := gotQuery.Citation.Take()
+		if assert.NoError(t, err) {
+			assert.Equal(t, citation, got)
+		}
+	})
+
 	t.Run("in channel not found", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#does-not-exist").
-			Return("", exit.Generalf("channel not found"))
+			Return(uuid.Nil(), exit.Generalf("channel not found"))
 
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil),

@@ -38,7 +38,7 @@ func TestPKCE(t *testing.T) {
 			"https://q.trap.jp",
 			"client-id",
 			"http://127.0.0.1:1234/callback",
-			[]string{"read", "write"},
+			[]Scope{ScopeRead, ScopeWrite},
 		)
 		for _, want := range []string{
 			"https://q.trap.jp/api/v3/oauth2/authorize?",

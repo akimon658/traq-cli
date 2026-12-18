@@ -3,9 +3,86 @@ package cli
 import (
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/akimon658/traq-cli/internal/domain/auth"
+	"github.com/akimon658/traq-cli/internal/domain/traq"
 )
+
+func TestUUIDFlag(t *testing.T) {
+	t.Parallel()
+
+	f := &uuidFlag{}
+	assert.Equal(t, "uuid", f.Type())
+	assert.Empty(t, f.String())
+	assert.True(t, f.opt.IsNone())
+
+	want := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	assert.NoError(t, f.Set(want.String()))
+	got, err := f.opt.Take()
+	if assert.NoError(t, err) {
+		assert.Equal(t, want, got)
+	}
+	assert.Equal(t, want.String(), f.String())
+
+	assert.Error(t, f.Set("not-a-uuid"))
+	assert.Equal(t, want.String(), f.String())
+
+	assert.NoError(t, f.Set(""))
+	assert.True(t, f.opt.IsNone())
+	assert.Empty(t, f.String())
+}
+
+func TestOrderFlag(t *testing.T) {
+	t.Parallel()
+
+	f := &orderFlag{order: traq.OrderDesc}
+	assert.Equal(t, "order", f.Type())
+	assert.Equal(t, "desc", f.String())
+
+	assert.NoError(t, f.Set("asc"))
+	assert.Equal(t, traq.OrderAsc, f.order)
+	assert.Equal(t, "asc", f.String())
+
+	assert.Error(t, f.Set("up"))
+	assert.Equal(t, "asc", f.String())
+}
+
+func TestSearchSortFlag(t *testing.T) {
+	t.Parallel()
+
+	f := &searchSortFlag{sort: traq.SortCreated}
+	assert.Equal(t, "sort", f.Type())
+	assert.Equal(t, "created", f.String())
+
+	assert.NoError(t, f.Set("updated"))
+	assert.Equal(t, traq.SortUpdated, f.sort)
+	assert.Equal(t, "updated", f.String())
+
+	assert.Error(t, f.Set("asc"))
+	assert.Equal(t, "updated", f.String())
+}
+
+func TestScopesFlag(t *testing.T) {
+	t.Parallel()
+
+	f := &scopesFlag{scopes: []auth.Scope{auth.ScopeRead}}
+	assert.Equal(t, "scopes", f.Type())
+	assert.Equal(t, "read", f.String())
+
+	assert.NoError(t, f.Set("write"))
+	assert.Equal(t, []auth.Scope{auth.ScopeRead, auth.ScopeWrite}, f.scopes)
+	assert.Equal(t, "read,write", f.String())
+
+	assert.NoError(t, f.Set("read"))
+	assert.Equal(t, []auth.Scope{auth.ScopeRead}, f.scopes)
+	assert.Equal(t, "read", f.String())
+
+	assert.ErrorContains(t, f.Set("manage_bot"), "unsupported scope: manage_bot")
+	assert.Equal(t, "read", f.String())
+}
 
 func TestParseTime(t *testing.T) {
 	t.Parallel()

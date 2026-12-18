@@ -1,6 +1,8 @@
 package traq
 
 import (
+	"uuid"
+
 	lru "github.com/hashicorp/golang-lru/v2"
 	gotraq "github.com/traPtitech/go-traq"
 )
@@ -26,8 +28,8 @@ type clientCaches struct {
 	unreads   *lru.Cache[string, []gotraq.UnreadChannel]
 	subs      *lru.Cache[string, []gotraq.UserSubscribeState]
 	stars     *lru.Cache[string, []string]
-	messages  *lru.Cache[string, *gotraq.Message]
-	fileMetas *lru.Cache[string, *gotraq.FileInfo]
+	messages  *lru.Cache[uuid.UUID, *gotraq.Message]
+	fileMetas *lru.Cache[uuid.UUID, *gotraq.FileInfo]
 }
 
 func mustNewCache[K comparable, V any](size int) *lru.Cache[K, V] {
@@ -47,7 +49,7 @@ func newClientCaches() *clientCaches {
 		unreads:   mustNewCache[string, []gotraq.UnreadChannel](singleEntryCacheSize),
 		subs:      mustNewCache[string, []gotraq.UserSubscribeState](singleEntryCacheSize),
 		stars:     mustNewCache[string, []string](singleEntryCacheSize),
-		messages:  mustNewCache[string, *gotraq.Message](perIDCacheSize),
-		fileMetas: mustNewCache[string, *gotraq.FileInfo](perIDCacheSize),
+		messages:  mustNewCache[uuid.UUID, *gotraq.Message](perIDCacheSize),
+		fileMetas: mustNewCache[uuid.UUID, *gotraq.FileInfo](perIDCacheSize),
 	}
 }

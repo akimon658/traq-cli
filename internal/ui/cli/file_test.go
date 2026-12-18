@@ -3,6 +3,7 @@ package cli
 import (
 	"path/filepath"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	gotraq "github.com/traPtitech/go-traq"
@@ -15,18 +16,19 @@ import (
 func TestFileDownload(t *testing.T) {
 	t.Parallel()
 
-	const fileID = "33333333-3333-3333-3333-333333333333"
+	const fileIDStr = "33333333-3333-3333-3333-333333333333"
+	fileID := uuid.MustParse(fileIDStr)
 
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().GetFileMeta(gomock.Any(), fileID).
-			Return(&gotraq.FileInfo{Id: fileID, Name: "report.pdf", Size: 5}, nil)
+			Return(&gotraq.FileInfo{Id: fileIDStr, Name: "report.pdf", Size: 5}, nil)
 		mc.EXPECT().GetFile(gomock.Any(), fileID).Return(writeTempDownload(t, "hello"), nil)
 
 		dst := filepath.Join(t.TempDir(), "downloaded.txt")
 		_, err := runCLIWithResolver(
-			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileID, "--out", dst,
+			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileIDStr, "--out", dst,
 		)
 		assert.NoError(t, err)
 	})
@@ -35,11 +37,11 @@ func TestFileDownload(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().GetFileMeta(gomock.Any(), fileID).
-			Return(&gotraq.FileInfo{Id: fileID, Name: "report.pdf", Size: 1}, nil)
+			Return(&gotraq.FileInfo{Id: fileIDStr, Name: "report.pdf", Size: 1}, nil)
 
 		dst := filepath.Join(t.TempDir(), "missing", "out.txt")
 		_, err := runCLIWithResolver(
-			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileID, "--out", dst,
+			t, unitEnv(), stubResolve(mc, nil), "file", "download", fileIDStr, "--out", dst,
 		)
 		var ec *exit.Error
 		if assert.ErrorAs(t, err, &ec) {

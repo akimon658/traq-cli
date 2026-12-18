@@ -13,6 +13,7 @@ import (
 	context "context"
 	os "os"
 	reflect "reflect"
+	uuid "uuid"
 
 	traq "github.com/traPtitech/go-traq"
 	gomock "go.uber.org/mock/gomock"
@@ -71,7 +72,7 @@ func (mr *MockClientMockRecorder) GetChannelLabel(ctx, channelID any) *gomock.Ca
 }
 
 // GetChannelMessages mocks base method.
-func (m *MockClient) GetChannelMessages(ctx context.Context, channelID string, q MessageQuery) ([]traq.Message, error) {
+func (m *MockClient) GetChannelMessages(ctx context.Context, channelID uuid.UUID, q MessageQuery) ([]traq.Message, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetChannelMessages", ctx, channelID, q)
 	ret0, _ := ret[0].([]traq.Message)
@@ -131,7 +132,7 @@ func (mr *MockClientMockRecorder) GetDMUserMap(ctx any) *gomock.Call {
 }
 
 // GetFile mocks base method.
-func (m *MockClient) GetFile(ctx context.Context, fileID string) (*os.File, error) {
+func (m *MockClient) GetFile(ctx context.Context, fileID uuid.UUID) (*os.File, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetFile", ctx, fileID)
 	ret0, _ := ret[0].(*os.File)
@@ -146,7 +147,7 @@ func (mr *MockClientMockRecorder) GetFile(ctx, fileID any) *gomock.Call {
 }
 
 // GetFileMeta mocks base method.
-func (m *MockClient) GetFileMeta(ctx context.Context, fileID string) (*traq.FileInfo, error) {
+func (m *MockClient) GetFileMeta(ctx context.Context, fileID uuid.UUID) (*traq.FileInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetFileMeta", ctx, fileID)
 	ret0, _ := ret[0].(*traq.FileInfo)
@@ -176,7 +177,7 @@ func (mr *MockClientMockRecorder) GetMe(ctx any) *gomock.Call {
 }
 
 // GetMessage mocks base method.
-func (m *MockClient) GetMessage(ctx context.Context, messageID string) (*traq.Message, error) {
+func (m *MockClient) GetMessage(ctx context.Context, messageID uuid.UUID) (*traq.Message, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetMessage", ctx, messageID)
 	ret0, _ := ret[0].(*traq.Message)
@@ -386,7 +387,7 @@ func (mr *MockClientMockRecorder) Origin() *gomock.Call {
 }
 
 // PostMessage mocks base method.
-func (m *MockClient) PostMessage(ctx context.Context, channelID, content string) (*traq.Message, error) {
+func (m *MockClient) PostMessage(ctx context.Context, channelID uuid.UUID, content string) (*traq.Message, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PostMessage", ctx, channelID, content)
 	ret0, _ := ret[0].(*traq.Message)
@@ -401,10 +402,10 @@ func (mr *MockClientMockRecorder) PostMessage(ctx, channelID, content any) *gomo
 }
 
 // ResolveChannelID mocks base method.
-func (m *MockClient) ResolveChannelID(ctx context.Context, target string) (string, error) {
+func (m *MockClient) ResolveChannelID(ctx context.Context, target string) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ResolveChannelID", ctx, target)
-	ret0, _ := ret[0].(string)
+	ret0, _ := ret[0].(uuid.UUID)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -416,10 +417,10 @@ func (mr *MockClientMockRecorder) ResolveChannelID(ctx, target any) *gomock.Call
 }
 
 // ResolveUserIDs mocks base method.
-func (m *MockClient) ResolveUserIDs(ctx context.Context, inputs []string) ([]string, error) {
+func (m *MockClient) ResolveUserIDs(ctx context.Context, inputs []string) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ResolveUserIDs", ctx, inputs)
-	ret0, _ := ret[0].([]string)
+	ret0, _ := ret[0].([]uuid.UUID)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

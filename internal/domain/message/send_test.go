@@ -3,6 +3,7 @@ package message
 import (
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	gotraq "github.com/traPtitech/go-traq"
@@ -15,13 +16,14 @@ import (
 func TestService_Send(t *testing.T) {
 	t.Parallel()
 
-	msg := &gotraq.Message{Id: "m1", ChannelId: "c1", Content: "hello"}
+	channelID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	msg := &gotraq.Message{Id: "m1", ChannelId: channelID.String(), Content: "hello"}
 
 	t.Run("ok by channel path", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
-		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").Return(msg, nil)
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().PostMessage(gomock.Any(), channelID, "hello").Return(msg, nil)
 
 		res, err := NewService(mc).Send(t.Context(), "#general", "hello")
 		assert.NoError(t, err)
@@ -31,10 +33,10 @@ func TestService_Send(t *testing.T) {
 	t.Run("ok by channel uuid", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "c1").Return("c1", nil)
-		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").Return(msg, nil)
+		mc.EXPECT().ResolveChannelID(gomock.Any(), channelID.String()).Return(channelID, nil)
+		mc.EXPECT().PostMessage(gomock.Any(), channelID, "hello").Return(msg, nil)
 
-		_, err := NewService(mc).Send(t.Context(), "c1", "hello")
+		_, err := NewService(mc).Send(t.Context(), channelID.String(), "hello")
 		assert.NoError(t, err)
 	})
 
@@ -42,7 +44,7 @@ func TestService_Send(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#does-not-exist").
-			Return("", exit.Generalf("channel not found: %s", "#does-not-exist"))
+			Return(uuid.Nil(), exit.Generalf("channel not found: %s", "#does-not-exist"))
 
 		_, err := NewService(mc).Send(t.Context(), "#does-not-exist", "hello")
 		var ec *exit.Error
@@ -55,8 +57,8 @@ func TestService_Send(t *testing.T) {
 	t.Run("post failure propagates", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return("c1", nil)
-		mc.EXPECT().PostMessage(gomock.Any(), "c1", "hello").
+		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
+		mc.EXPECT().PostMessage(gomock.Any(), channelID, "hello").
 			Return(nil, errors.New("post failed"))
 
 		_, err := NewService(mc).Send(t.Context(), "#general", "hello")

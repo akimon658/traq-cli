@@ -2,6 +2,7 @@ package message
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	gotraq "github.com/traPtitech/go-traq"
@@ -15,38 +16,28 @@ func TestService_Get(t *testing.T) {
 	t.Parallel()
 
 	const messageID = "33333333-3333-3333-3333-333333333333"
+	messageUUID := uuid.MustParse(messageID)
 	msg := &gotraq.Message{Id: messageID, ChannelId: "c1", Content: "hello"}
 
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().GetMessage(gomock.Any(), messageID).Return(msg, nil)
+		mc.EXPECT().GetMessage(gomock.Any(), messageUUID).Return(msg, nil)
 		mc.EXPECT().GetChannelLabel(gomock.Any(), "c1").Return("#general")
 
-		res, err := NewService(mc).Get(t.Context(), messageID)
+		res, err := NewService(mc).Get(t.Context(), messageUUID)
 		assert.NoError(t, err)
 		assert.Equal(t, "hello", res.Msg.Content)
 		assert.Equal(t, "#general", res.ChannelLabel)
 	})
 
-	t.Run("invalid id", func(t *testing.T) {
-		t.Parallel()
-		mc := traq.NewMockClient(gomock.NewController(t))
-
-		_, err := NewService(mc).Get(t.Context(), "not-a-uuid")
-		var ec *exit.Error
-		if assert.ErrorAs(t, err, &ec) {
-			assert.Equal(t, exit.Usage, ec.Code)
-		}
-	})
-
 	t.Run("not found propagates", func(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().GetMessage(gomock.Any(), messageID).
+		mc.EXPECT().GetMessage(gomock.Any(), messageUUID).
 			Return(nil, exit.Generalf("traQ API error (HTTP 404)"))
 
-		_, err := NewService(mc).Get(t.Context(), messageID)
+		_, err := NewService(mc).Get(t.Context(), messageUUID)
 		var ec *exit.Error
 		if assert.ErrorAs(t, err, &ec) {
 			assert.Equal(t, exit.General, ec.Code)

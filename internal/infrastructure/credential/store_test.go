@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zalando/go-keyring"
@@ -28,10 +29,10 @@ func testStore(t *testing.T, kr keyring.Keyring) defaultStore {
 
 func testToken() auth.Token {
 	return auth.Token{
-		Method:       auth.MethodOAuth,
+		Method:       optional.Some(auth.MethodOAuth),
 		AccessToken:  "test-access-token",
 		RefreshToken: "test-refresh-token",
-		Scope:        []string{auth.ScopeRead, auth.ScopeWrite},
+		Scope:        []auth.Scope{auth.ScopeRead, auth.ScopeWrite},
 		Origin:       "https://q.trap.jp",
 		UserID:       "00000000-0000-0000-0000-000000000000",
 		UserName:     "akimo",
@@ -41,7 +42,12 @@ func testToken() auth.Token {
 	}
 }
 
-func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify func(t *testing.T)) {
+func assertRoundTrip(
+	t *testing.T,
+	s defaultStore,
+	wantSource auth.Source,
+	verify func(t *testing.T),
+) {
 	t.Helper()
 	orig := testToken()
 	venue, err := s.Save(orig)
@@ -53,36 +59,41 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 		assert.NoError(t, err, "failed to clean up")
 	})
 
-	loaded, source, found, err := s.Load()
+	loadedOpt, err := s.Load()
 	assert.NoError(t, err)
-	assert.True(t, found, "token not found after save")
-	assert.Equal(t, wantSource, source)
-	checks := []struct {
-		name string
-		got  any
-		want any
-	}{
-		{"method", loaded.Method, orig.Method},
-		{"accessToken", loaded.AccessToken, orig.AccessToken},
-		{"refreshToken", loaded.RefreshToken, orig.RefreshToken},
-		{"origin", loaded.Origin, orig.Origin},
-		{"userId", loaded.UserID, orig.UserID},
-		{"userName", loaded.UserName, orig.UserName},
-		{"userBot", loaded.UserBot, orig.UserBot},
+	loaded, err := loadedOpt.Take()
+	if assert.NoError(t, err, "token not found after save") {
+		assert.Equal(t, wantSource, loaded.Source)
+		loadedToken := loaded.Token
+		checks := []struct {
+			name string
+			got  any
+			want any
+		}{
+			{"method", loadedToken.Method, orig.Method},
+			{"accessToken", loadedToken.AccessToken, orig.AccessToken},
+			{"refreshToken", loadedToken.RefreshToken, orig.RefreshToken},
+			{"origin", loadedToken.Origin, orig.Origin},
+			{"userId", loadedToken.UserID, orig.UserID},
+			{"userName", loadedToken.UserName, orig.UserName},
+			{"userBot", loadedToken.UserBot, orig.UserBot},
+		}
+		for _, c := range checks {
+			assert.Equal(t, c.want, c.got, c.name)
+		}
+		assert.Equal(t, orig.Scope, loadedToken.Scope)
+		assert.True(t, loadedToken.ExpiresAt.Equal(orig.ExpiresAt),
+			"expiresAt = %v, want %v", loadedToken.ExpiresAt, orig.ExpiresAt)
 	}
-	for _, c := range checks {
-		assert.Equal(t, c.want, c.got, c.name)
-	}
-	assert.Equal(t, orig.Scope, loaded.Scope)
-	assert.True(t, loaded.ExpiresAt.Equal(orig.ExpiresAt),
-		"expiresAt = %v, want %v", loaded.ExpiresAt, orig.ExpiresAt)
 
 	_, err = s.Save(orig)
 	assert.NoError(t, err)
-	loaded2, _, found, err := s.Load()
+	loaded2Opt, err := s.Load()
 	assert.NoError(t, err)
-	assert.True(t, found, "reload failed")
-	assert.Equal(t, orig.AccessToken, loaded2.AccessToken)
+	loaded2, err := loaded2Opt.Take()
+	if assert.NoError(t, err, "reload failed") {
+		assert.Equal(t, orig.AccessToken, loaded2.Token.AccessToken)
+	}
 
 	if verify != nil {
 		verify(t)
@@ -91,8 +102,9 @@ func assertRoundTrip(t *testing.T, s defaultStore, wantSource string, verify fun
 	foundAfterDelete, err := s.Delete()
 	assert.NoError(t, err)
 	assert.True(t, foundAfterDelete, "Delete should report the item was found")
-	_, _, found, _ = s.Load()
-	assert.False(t, found, "token should be gone after delete")
+	loadedAfterDelete, err := s.Load()
+	assert.NoError(t, err)
+	assert.True(t, loadedAfterDelete.IsNone(), "token should be gone after delete")
 }
 
 func TestDefaultStore(t *testing.T) {
@@ -136,7 +148,7 @@ func TestDefaultStore(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
 		require.NoError(t, os.WriteFile(path, []byte("stale"), credentialsFilePerm))
-		assertRoundTrip(t, s, storeSourceKeychain, nil)
+		assertRoundTrip(t, s, auth.SourceKeychain, nil)
 		_, err = os.Stat(path)
 		assert.ErrorIs(t, err, os.ErrNotExist,
 			"stale credentials file should be removed after keyring save")
@@ -158,7 +170,7 @@ func TestDefaultStore(t *testing.T) {
 			Return(keyring.ErrUnsupportedPlatform).
 			AnyTimes()
 		s := testStore(t, kr)
-		assertRoundTrip(t, s, storeSourceFile, func(t *testing.T) {
+		assertRoundTrip(t, s, auth.SourceFile, func(t *testing.T) {
 			path, err := s.filePath()
 			require.NoError(t, err)
 			info, err := os.Stat(path)
@@ -182,9 +194,9 @@ func TestDefaultStore(t *testing.T) {
 			kr.EXPECT().Delete(storeService, storeItem).Return(keyring.ErrNotFound).Times(1),
 		)
 		s := testStore(t, kr)
-		_, _, found, err := s.Load()
+		loaded, err := s.Load()
 		assert.NoError(t, err)
-		assert.False(t, found, "found = true, want false when nothing is stored")
+		assert.True(t, loaded.IsNone(), "token should be absent when nothing is stored")
 		foundAfterDelete, err := s.Delete()
 		assert.NoError(t, err)
 		assert.False(t, foundAfterDelete, "Delete should report not found when nothing is stored")
@@ -197,9 +209,9 @@ func TestDefaultStore(t *testing.T) {
 		kr.EXPECT().Get(storeService, storeItem).Return("", keyringErr).Times(2)
 		s := testStore(t, kr)
 
-		_, _, found, err := s.Load()
+		absent, err := s.Load()
 		assert.NoError(t, err)
-		assert.False(t, found)
+		assert.True(t, absent.IsNone())
 
 		path, err := s.filePath()
 		require.NoError(t, err)
@@ -210,11 +222,13 @@ func TestDefaultStore(t *testing.T) {
 			credentialsFilePerm,
 		))
 
-		loaded, source, found, err := s.Load()
+		loadedOpt, err := s.Load()
 		assert.NoError(t, err)
-		assert.True(t, found)
-		assert.Equal(t, storeSourceFile, source)
-		assert.Equal(t, "from-file", loaded.AccessToken)
+		loaded, err := loadedOpt.Take()
+		if assert.NoError(t, err) {
+			assert.Equal(t, auth.SourceFile, loaded.Source)
+			assert.Equal(t, "from-file", loaded.Token.AccessToken)
+		}
 	})
 
 	t.Run("broken credentials", func(t *testing.T) {
@@ -226,8 +240,25 @@ func TestDefaultStore(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
 		require.NoError(t, os.WriteFile(path, []byte(`{"accessToken":""}`), credentialsFilePerm))
-		_, _, _, err = s.Load()
+		_, err = s.Load()
 		assert.Error(t, err, "Load should fail on broken credentials")
+	})
+
+	t.Run("unknown scope is rejected", func(t *testing.T) {
+		t.Parallel()
+		kr := NewMockKeyring(gomock.NewController(t))
+		kr.EXPECT().Get(storeService, storeItem).Return("", keyring.ErrUnsupportedPlatform).Times(1)
+		s := testStore(t, kr)
+		path, err := s.filePath()
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), credentialsDirPerm))
+		require.NoError(t, os.WriteFile(
+			path,
+			[]byte(`{"accessToken":"t","scope":["manage_bot"]}`),
+			credentialsFilePerm,
+		))
+		_, err = s.Load()
+		assert.ErrorContains(t, err, "unsupported scope: manage_bot")
 	})
 
 	t.Run("keyring delete failure still deletes file", func(t *testing.T) {

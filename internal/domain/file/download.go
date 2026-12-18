@@ -18,7 +18,7 @@ import (
 
 // DownloadResult は保存したファイルの情報。
 type DownloadResult struct {
-	FileID string
+	FileID uuid.UUID
 	Path   string
 	Size   int64
 	Meta   gotraq.FileInfo
@@ -26,7 +26,7 @@ type DownloadResult struct {
 
 // DownloadOptions はダウンロードの要求ごとの値。
 type DownloadOptions struct {
-	FileID string
+	FileID uuid.UUID
 	Out    string
 	Force  bool
 }
@@ -46,14 +46,6 @@ func NewService(api traq.Client) *Service {
 
 const downloadedFilePerm = 0o666
 
-// ValidateFileID はファイル ID が UUID であることを検証する。
-func ValidateFileID(id string) error {
-	if _, err := uuid.Parse(id); err != nil {
-		return exit.Usagef("invalid file ID: %v", err)
-	}
-	return nil
-}
-
 // Download は指定したファイルを取得し、out へ保存する。
 // out が空ならカレントディレクトリに元のファイル名で保存する。
 // out が既存のディレクトリならその中に元のファイル名で保存する。
@@ -65,19 +57,18 @@ func (s *Service) Download(
 	fileID := opts.FileID
 	out := opts.Out
 	force := opts.Force
-	if err := ValidateFileID(fileID); err != nil {
-		return DownloadResult{}, err
-	}
 
 	meta, err := s.api.GetFileMeta(ctx, fileID)
 	if err != nil {
 		return DownloadResult{}, err
 	}
 	if meta == nil {
-		return DownloadResult{}, exit.Generalf("failed to get the metadata of file %s", fileID)
+		return DownloadResult{}, exit.Generalf(
+			"failed to get the metadata of file %s", fileID.String(),
+		)
 	}
 
-	path, err := resolveDestPath(out, meta.Name, fileID)
+	path, err := resolveDestPath(out, meta.Name, fileID.String())
 	if err != nil {
 		return DownloadResult{}, err
 	}
@@ -87,7 +78,7 @@ func (s *Service) Download(
 		return DownloadResult{}, err
 	}
 	if tmp == nil {
-		return DownloadResult{}, exit.Generalf("failed to download file %s", fileID)
+		return DownloadResult{}, exit.Generalf("failed to download file %s", fileID.String())
 	}
 	defer func() {
 		_ = tmp.Close()

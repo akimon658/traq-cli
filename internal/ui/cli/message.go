@@ -2,10 +2,12 @@ package cli
 
 import (
 	"strings"
+	"uuid"
 
 	"github.com/spf13/cobra"
 
 	"github.com/akimon658/traq-cli/internal/domain/message"
+	"github.com/akimon658/traq-cli/internal/domain/traq"
 	"github.com/akimon658/traq-cli/internal/foundation/config"
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 	"github.com/akimon658/traq-cli/internal/ui/view"
@@ -83,19 +85,20 @@ func newMessageGetCmd(
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return exit.UsageError(err)
 			}
-			if err := message.ValidateMessageID(args[0]); err != nil {
-				return err
-			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			messageID, err := uuid.Parse(args[0])
+			if err != nil {
+				return exit.Usagef("invalid message ID: %v", err)
+			}
 			e := newEnv()
 			flags.apply(cmd, e)
 			api, err := resolve(cmd, e)
 			if err != nil {
 				return err
 			}
-			res, err := message.NewService(api).Get(cmd.Context(), args[0])
+			res, err := message.NewService(api).Get(cmd.Context(), messageID)
 			if err != nil {
 				return err
 			}
@@ -126,7 +129,7 @@ func newMessageListCmd(
 		since      timeFlag
 		until      timeFlag
 		inclusive  bool
-		order      string
+		order      = orderFlag{order: traq.OrderDesc}
 		showUnread bool
 		unreadOnly bool
 	)
@@ -165,7 +168,7 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 				Since:      since.opt,
 				Until:      until.opt,
 				Inclusive:  inclusive,
-				Order:      order,
+				Order:      order.order,
 				ShowUnread: showUnread,
 				UnreadOnly: unreadOnly,
 			}
@@ -206,7 +209,7 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 	listCmd.Flags().
 		Var(&until, "until", "取得する時間範囲の終了 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	listCmd.Flags().BoolVar(&inclusive, "inclusive", false, "時間範囲の端を含めるかどうか")
-	listCmd.Flags().StringVar(&order, "order", "desc", "取得する順序 (asc または desc)")
+	listCmd.Flags().Var(&order, "order", "取得する順序 (asc または desc)")
 	listCmd.Flags().BoolVar(&showUnread, "show-unread", true, "「ここから未読」の位置を表示する")
 	listCmd.Flags().BoolVar(
 		&unreadOnly,

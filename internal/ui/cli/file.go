@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"uuid"
+
 	"github.com/spf13/cobra"
 
 	"github.com/akimon658/traq-cli/internal/domain/file"
@@ -44,12 +46,13 @@ func newFileDownloadCmd(
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return exit.UsageError(err)
 			}
-			if err := file.ValidateFileID(args[0]); err != nil {
-				return err
-			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			fileID, err := uuid.Parse(args[0])
+			if err != nil {
+				return exit.Usagef("invalid file ID: %v", err)
+			}
 			e := newEnv()
 			flags.apply(cmd, e)
 			api, err := resolve(cmd, e)
@@ -58,7 +61,7 @@ func newFileDownloadCmd(
 			}
 			res, err := file.NewService(api).
 				Download(cmd.Context(), file.DownloadOptions{
-					FileID: args[0],
+					FileID: fileID,
 					Out:    out,
 					Force:  force,
 				})

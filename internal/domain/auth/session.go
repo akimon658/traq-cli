@@ -26,7 +26,7 @@ type ManualSession struct {
 	RedirectURI string    `json:"redirectURI"`
 	Origin      string    `json:"origin"`
 	ClientID    string    `json:"clientId"`
-	Scopes      []string  `json:"scopes,omitempty"`
+	Scopes      []Scope   `json:"scopes,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 

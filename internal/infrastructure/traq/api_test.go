@@ -10,6 +10,7 @@ import (
 	"github.com/traPtitech/go-traq"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
+	dtraq "github.com/akimon658/traq-cli/internal/domain/traq"
 )
 
 func TestGetUsersIncludesSuspended(t *testing.T) {
@@ -48,5 +49,48 @@ func TestGetUsersIncludesSuspended(t *testing.T) {
 			assert.Equal(t, traq.USERACCOUNTSTATE_suspended, users[0].State)
 			assert.Equal(t, time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC), users[0].UpdatedAt)
 		}
+	}
+}
+
+func TestService_rawSearchMessages(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		sort  dtraq.SearchSort
+		order dtraq.Order
+		want  string
+	}{
+		{"created desc", dtraq.SortCreated, dtraq.OrderDesc, "createdAt"},
+		{"created asc", dtraq.SortCreated, dtraq.OrderAsc, "-createdAt"},
+		{"updated desc", dtraq.SortUpdated, dtraq.OrderDesc, "updatedAt"},
+		{"updated asc", dtraq.SortUpdated, dtraq.OrderAsc, "-updatedAt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			gotSort := make(chan string, 1)
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					gotSort <- r.URL.Query().Get("sort")
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(`{"totalHits":0,"hits":[]}`))
+				}),
+			)
+			t.Cleanup(srv.Close)
+
+			svc := NewService(srv.URL, "test", nil, nil)
+			_, _, err := svc.rawSearchMessages(
+				TokenContext(t.Context(), "token"),
+				dtraq.SearchQuery{
+					Limit: 10,
+					Sort:  tc.sort,
+					Order: tc.order,
+				},
+			)
+			if assert.NoError(t, err) {
+				assert.Equal(t, tc.want, <-gotSort)
+			}
+		})
 	}
 }

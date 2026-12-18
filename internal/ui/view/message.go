@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/moznion/go-optional"
 	"github.com/traPtitech/go-traq"
@@ -60,7 +61,7 @@ type MessageList struct {
 	Label  string
 	Limit  int
 	Offset int
-	Order  string
+	Order  itraq.Order
 	Msgs   []traq.Message
 	Unread optional.Option[traq.UnreadChannel]
 	// UnreadOnly が true なら未読メッセージのみを表示するモード。
@@ -68,7 +69,7 @@ type MessageList struct {
 	UnreadOnly bool
 	// TotalHits が Some なら検索結果として表示する。
 	TotalHits optional.Option[int64]
-	Sort      string
+	Sort      itraq.SearchSort
 }
 
 // ListViewParams は list / unread-only 表示用の入力。
@@ -76,7 +77,7 @@ type ListViewParams struct {
 	Label      string
 	Limit      int
 	Offset     int
-	Order      string
+	Order      itraq.Order
 	Msgs       []traq.Message
 	Unread     optional.Option[traq.UnreadChannel]
 	UnreadOnly bool
@@ -87,8 +88,8 @@ type SearchViewParams struct {
 	Label     string
 	Limit     int
 	Offset    int
-	Sort      string
-	Order     string
+	Sort      itraq.SearchSort
+	Order     itraq.Order
 	TotalHits int64
 	Msgs      []traq.Message
 }
@@ -423,10 +424,16 @@ func (r *MessageRenderer) formatQuote(
 	ctx context.Context,
 	quoteID string,
 ) ([]string, error) {
+	fallback := []string{fmt.Sprintf("引用 (取得失敗 id:%s)", quoteID)}
 	if r == nil || r.client == nil {
-		return []string{fmt.Sprintf("引用 (取得失敗 id:%s)", quoteID)}, nil
+		return fallback, nil
 	}
-	qm, err := r.client.GetMessage(ctx, quoteID)
+	id, err := uuid.Parse(quoteID)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warning: failed to parse quoted message id:", err)
+		return fallback, nil
+	}
+	qm, err := r.client.GetMessage(ctx, id)
 	if err != nil || qm == nil {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "warning: failed to resolve quoted message:", err)
@@ -436,7 +443,7 @@ func (r *MessageRenderer) formatQuote(
 				"warning: failed to resolve quoted message: nil message id:"+quoteID,
 			)
 		}
-		return []string{fmt.Sprintf("引用 (取得失敗 id:%s)", quoteID)}, nil
+		return fallback, nil
 	}
 	loc := time.Local
 	if r.loc != nil {
@@ -463,17 +470,23 @@ func (r *MessageRenderer) formatQuote(
 
 // formatFile は添付ファイル1件の表示行を返す。取得失敗時はフォールバック表示。
 func (r *MessageRenderer) formatFile(ctx context.Context, id string) string {
+	fallback := fmt.Sprintf("(取得失敗 id:%s)", id)
 	if r == nil || r.client == nil {
-		return fmt.Sprintf("(取得失敗 id:%s)", id)
+		return fallback
 	}
-	fi, err := r.client.GetFileMeta(ctx, id)
+	fileID, err := uuid.Parse(id)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "warning: failed to parse file id:", err)
+		return fallback
+	}
+	fi, err := r.client.GetFileMeta(ctx, fileID)
 	if err != nil || fi == nil {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "warning: failed to resolve file metadata:", err)
 		} else {
 			fmt.Fprintln(os.Stderr, "warning: failed to resolve file metadata: nil metadata id:"+id)
 		}
-		return fmt.Sprintf("(取得失敗 id:%s)", id)
+		return fallback
 	}
 	return fmt.Sprintf("%s (%s, %d bytes, id:%s)", fi.Name, fi.Mime, fi.Size, fi.Id)
 }

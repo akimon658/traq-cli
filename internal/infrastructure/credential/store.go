@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/moznion/go-optional"
 	"github.com/zalando/go-keyring"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
@@ -16,9 +17,6 @@ import (
 const (
 	storeService = "traq-cli"
 	storeItem    = "default"
-
-	storeSourceKeychain = "keychain"
-	storeSourceFile     = "file"
 )
 
 const (
@@ -77,55 +75,54 @@ func parseToken(data []byte) (auth.Token, error) {
 	return t, nil
 }
 
-func (s defaultStore) Save(t auth.Token) (string, error) {
+func (s defaultStore) Save(t auth.Token) (auth.Source, error) {
 	data, err := json.Marshal(t)
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	if err := s.keyring.Set(storeService, storeItem, string(data)); err == nil {
 		if path, ferr := s.filePath(); ferr == nil {
 			_ = os.Remove(path)
 		}
-		return storeSourceKeychain, nil
+		return auth.SourceKeychain, nil
 	}
 	path, err := s.filePath()
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), credentialsDirPerm); err != nil {
-		return "", err
+		return 0, err
 	}
 	if err := os.WriteFile(path, data, credentialsFilePerm); err != nil {
-		return "", err
+		return 0, err
 	}
-	return storeSourceFile, nil
+	return auth.SourceFile, nil
 }
 
-func (s defaultStore) Load() (auth.Token, string, bool, error) {
-	var zero auth.Token
+func (s defaultStore) Load() (optional.Option[auth.StoredToken], error) {
 	if raw, err := s.keyring.Get(storeService, storeItem); err == nil {
 		t, perr := parseToken([]byte(raw))
 		if perr != nil {
-			return zero, "", false, perr
+			return optional.None[auth.StoredToken](), perr
 		}
-		return t, storeSourceKeychain, true, nil
+		return optional.Some(auth.StoredToken{Token: t, Source: auth.SourceKeychain}), nil
 	}
 	path, err := s.filePath()
 	if err != nil {
-		return zero, "", false, err
+		return optional.None[auth.StoredToken](), err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return zero, "", false, nil
+			return optional.None[auth.StoredToken](), nil
 		}
-		return zero, "", false, err
+		return optional.None[auth.StoredToken](), err
 	}
 	t, err := parseToken(data)
 	if err != nil {
-		return zero, "", false, err
+		return optional.None[auth.StoredToken](), err
 	}
-	return t, storeSourceFile, true, nil
+	return optional.Some(auth.StoredToken{Token: t, Source: auth.SourceFile}), nil
 }
 
 func (s defaultStore) Delete() (bool, error) {

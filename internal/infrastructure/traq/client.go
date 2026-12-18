@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"uuid"
 
 	gotraq "github.com/traPtitech/go-traq"
 
@@ -39,11 +40,11 @@ func (c *ClientImpl) Clone() dtraq.Client {
 
 // requireScope は保存済み OAuth トークンのスコープを事前検査する。
 // Bot トークンやスコープ不明な手動トークン (--token) は検査せず、サーバーの判定に委ねる。
-func (c *ClientImpl) requireScope(scope string) error {
+func (c *ClientImpl) requireScope(scope auth.Scope) error {
 	if c.rt.Token.LacksScope(scope) {
-		required := scope
+		required := scope.String()
 		if scope == auth.ScopeWrite {
-			required = auth.ScopeRead + "," + auth.ScopeWrite
+			required = auth.FormatScopes([]auth.Scope{auth.ScopeRead, auth.ScopeWrite}, ",")
 		}
 		return exit.ScopeInsufficientError(
 			fmt.Errorf(
@@ -104,7 +105,7 @@ func (c *ClientImpl) GetMe(ctx context.Context) (*gotraq.MyUserDetail, error) {
 
 // PostMessage はチャンネルにメッセージを投稿する。
 func (c *ClientImpl) PostMessage(
-	ctx context.Context, channelID, content string,
+	ctx context.Context, channelID uuid.UUID, content string,
 ) (*gotraq.Message, error) {
 	if err := c.requireScope(auth.ScopeWrite); err != nil {
 		return nil, err
@@ -117,7 +118,7 @@ func (c *ClientImpl) PostMessage(
 // GetChannelMessages はチャンネルのメッセージを取得する。
 func (c *ClientImpl) GetChannelMessages(
 	ctx context.Context,
-	channelID string,
+	channelID uuid.UUID,
 	q dtraq.MessageQuery,
 ) ([]gotraq.Message, error) {
 	if err := c.requireScope(auth.ScopeRead); err != nil {
@@ -250,7 +251,7 @@ func (c *ClientImpl) GetStamps(ctx context.Context) ([]gotraq.StampWithThumbnail
 }
 
 // GetMessage はメッセージを取得する。
-func (c *ClientImpl) GetMessage(ctx context.Context, messageID string) (*gotraq.Message, error) {
+func (c *ClientImpl) GetMessage(ctx context.Context, messageID uuid.UUID) (*gotraq.Message, error) {
 	if err := c.requireScope(auth.ScopeRead); err != nil {
 		return nil, err
 	}
@@ -268,7 +269,7 @@ func (c *ClientImpl) GetMessage(ctx context.Context, messageID string) (*gotraq.
 }
 
 // GetFileMeta はファイルメタ情報を取得する。
-func (c *ClientImpl) GetFileMeta(ctx context.Context, fileID string) (*gotraq.FileInfo, error) {
+func (c *ClientImpl) GetFileMeta(ctx context.Context, fileID uuid.UUID) (*gotraq.FileInfo, error) {
 	if err := c.requireScope(auth.ScopeRead); err != nil {
 		return nil, err
 	}
@@ -287,7 +288,7 @@ func (c *ClientImpl) GetFileMeta(ctx context.Context, fileID string) (*gotraq.Fi
 
 // GetFile はファイル本体を取得する。
 // 返り値のファイルは呼び出し側が Close と Remove を行うこと。
-func (c *ClientImpl) GetFile(ctx context.Context, fileID string) (*os.File, error) {
+func (c *ClientImpl) GetFile(ctx context.Context, fileID uuid.UUID) (*os.File, error) {
 	if err := c.requireScope(auth.ScopeRead); err != nil {
 		return nil, err
 	}

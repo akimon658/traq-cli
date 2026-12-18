@@ -5,6 +5,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/akimon658/traq-cli/internal/domain/message"
+	"github.com/akimon658/traq-cli/internal/domain/traq"
 	"github.com/akimon658/traq-cli/internal/foundation/config"
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 	"github.com/akimon658/traq-cli/internal/ui/view"
@@ -21,7 +22,7 @@ func newMessageSearchCmd(
 		to             []string
 		after          timeFlag
 		before         timeFlag
-		citation       string
+		citation       uuidFlag
 		bot            bool
 		hasURL         bool
 		hasAttachments bool
@@ -30,8 +31,8 @@ func newMessageSearchCmd(
 		hasAudio       bool
 		limit          int
 		offset         int
-		sort           string
-		order          string
+		sort           = searchSortFlag{sort: traq.SortCreated}
+		order          = orderFlag{order: traq.OrderDesc}
 	)
 	searchCmd := &cobra.Command{
 		Use:   "search [word]",
@@ -68,7 +69,7 @@ func newMessageSearchCmd(
 				To:             to,
 				After:          after.opt,
 				Before:         before.opt,
-				Citation:       citation,
+				Citation:       citation.opt,
 				Bot:            changedBoolFlag(cmd, "bot", bot),
 				HasURL:         changedBoolFlag(cmd, "has-url", hasURL),
 				HasAttachments: changedBoolFlag(cmd, "has-attachments", hasAttachments),
@@ -77,8 +78,8 @@ func newMessageSearchCmd(
 				HasAudio:       changedBoolFlag(cmd, "has-audio", hasAudio),
 				Limit:          limit,
 				Offset:         offset,
-				Sort:           sort,
-				Order:          order,
+				Sort:           sort.sort,
+				Order:          order.order,
 			}
 			if err := message.ValidateSearchOptions(word, opts); err != nil {
 				return err
@@ -117,7 +118,7 @@ func newMessageSearchCmd(
 		Var(&after, "after", "投稿日時の下限 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	searchCmd.Flags().
 		Var(&before, "before", "投稿日時の上限 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
-	searchCmd.Flags().StringVar(&citation, "citation", "", "引用元メッセージ UUID")
+	searchCmd.Flags().Var(&citation, "citation", "引用元メッセージ UUID")
 	searchCmd.Flags().BoolVar(&bot, "bot", false, "bot の投稿に絞る (false 指定で人間だけに絞る)")
 	searchCmd.Flags().BoolVar(&hasURL, "has-url", false, "URL 含む投稿に絞る")
 	searchCmd.Flags().BoolVar(&hasAttachments, "has-attachments", false, "添付ファイル付き投稿に絞る")
@@ -126,10 +127,8 @@ func newMessageSearchCmd(
 	searchCmd.Flags().BoolVar(&hasAudio, "has-audio", false, "音声付き投稿に絞る")
 	searchCmd.Flags().IntVar(&limit, "limit", message.DefaultSearchLimit, "取得する件数 (1-100)")
 	searchCmd.Flags().IntVar(&offset, "offset", 0, "読み飛ばす件数 (0-9900)")
-	searchCmd.Flags().
-		StringVar(&sort, "sort", message.DefaultSearchSort, "取得する基準 (created または updated)")
-	searchCmd.Flags().
-		StringVar(&order, "order", message.DefaultSearchOrder, "取得する順序 (asc または desc)")
+	searchCmd.Flags().Var(&sort, "sort", "取得する基準 (created または updated)")
+	searchCmd.Flags().Var(&order, "order", "取得する順序 (asc または desc)")
 	return searchCmd
 }
 
