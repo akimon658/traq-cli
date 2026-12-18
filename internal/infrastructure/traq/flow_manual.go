@@ -50,11 +50,12 @@ func (s *Service) CompleteManualLogin(
 	if denied != nil {
 		return auth.Token{}, 0, exit.GeneralError(denied)
 	}
-	sess, found, err := s.sessions.Load(time.Now())
+	loaded, err := s.sessions.Load(time.Now())
 	if err != nil {
 		return auth.Token{}, 0, err
 	}
-	if !found {
+	sess, err := loaded.Take()
+	if err != nil {
 		return auth.Token{}, 0, exit.AuthRequiredError(
 			errors.New("no pending manual login: run 'traq auth login --manual' first"),
 		)

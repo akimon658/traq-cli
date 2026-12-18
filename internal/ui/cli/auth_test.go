@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
@@ -135,8 +136,10 @@ func TestAuthComplete(t *testing.T) {
 		t.Parallel()
 		mp := auth.NewMockSessionStore(gomock.NewController(t))
 		mp.EXPECT().Load(gomock.Any()).DoAndReturn(
-			func(time.Time) (auth.ManualSession, bool, error) {
-				return auth.ManualSession{Verifier: "v", State: "right"}, true, nil
+			func(time.Time) (optional.Option[auth.ManualSession], error) {
+				return optional.Some(
+					auth.ManualSession{Verifier: "v", State: "right"},
+				), nil
 			},
 		).Times(1)
 		ms := auth.NewMockStore(gomock.NewController(t))
@@ -156,7 +159,7 @@ func TestAuthComplete(t *testing.T) {
 	t.Run("no pending login", func(t *testing.T) {
 		t.Parallel()
 		mp := auth.NewMockSessionStore(gomock.NewController(t))
-		mp.EXPECT().Load(gomock.Any()).Return(auth.ManualSession{}, false, nil).Times(1)
+		mp.EXPECT().Load(gomock.Any()).Return(optional.None[auth.ManualSession](), nil).Times(1)
 
 		e := &config.Env{Store: auth.NewMockStore(gomock.NewController(t)), Sessions: mp}
 		_, err := runCLI(

@@ -552,8 +552,8 @@ func TestService_ManualLogin(t *testing.T) {
 				return "/tmp/login-session.json", nil
 			}).Times(1),
 			mp.EXPECT().Load(gomock.Any()).DoAndReturn(
-				func(time.Time) (auth.ManualSession, bool, error) {
-					return pending, true, nil
+				func(time.Time) (optional.Option[auth.ManualSession], error) {
+					return optional.Some(pending), nil
 				},
 			).Times(1),
 			ms.EXPECT().
