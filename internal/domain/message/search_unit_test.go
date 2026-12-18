@@ -17,7 +17,7 @@ import (
 
 func validSearchOptions() SearchOptions {
 	return SearchOptions{
-		Limit: 10, Offset: 0, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+		Limit: 10, Offset: 0, Sort: traq.SortCreated, Order: traq.OrderDesc,
 	}
 }
 
@@ -44,17 +44,17 @@ func TestService_Search(t *testing.T) {
 		t.Parallel()
 		cases := map[string]SearchOptions{
 			"limit-low": {
-				Limit: 0, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+				Limit: 0, Sort: traq.SortCreated, Order: traq.OrderDesc,
 			},
 			"limit-high": {
-				Limit: 101, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+				Limit: 101, Sort: traq.SortCreated, Order: traq.OrderDesc,
 			},
 			"offset-low": {
-				Limit: 10, Offset: -1, Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+				Limit: 10, Offset: -1, Sort: traq.SortCreated, Order: traq.OrderDesc,
 			},
 			"offset-high": {
 				Limit: 10, Offset: MaxSearchOffset + 1,
-				Sort: DefaultSearchSort, Order: DefaultSearchOrder,
+				Sort: traq.SortCreated, Order: traq.OrderDesc,
 			},
 		}
 		for name, opts := range cases {

@@ -12,11 +12,8 @@ import (
 )
 
 const (
-	DefaultSearchLimit = 10
-	MaxSearchLimit     = 100
-	MaxSearchOffset    = 9900
-	DefaultSearchSort  = traq.SortCreated
-	DefaultSearchOrder = traq.OrderDesc
+	MaxSearchLimit  = 100
+	MaxSearchOffset = 9900
 )
 
 // Search はメッセージを検索する。
