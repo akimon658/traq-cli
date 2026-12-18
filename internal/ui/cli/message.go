@@ -209,7 +209,7 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 	listCmd.Flags().
 		Var(&until, "until", "取得する時間範囲の終了 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	listCmd.Flags().BoolVar(&inclusive, "inclusive", false, "時間範囲の端を含めるかどうか")
-	listCmd.Flags().Var(&order, "order", "取得する順序 (asc または desc)")
+	listCmd.Flags().Var(&order, "order", "取得する順序 (`asc|desc`)")
 	listCmd.Flags().BoolVar(&showUnread, "show-unread", true, "「ここから未読」の位置を表示する")
 	listCmd.Flags().BoolVar(
 		&unreadOnly,

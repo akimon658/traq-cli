@@ -77,7 +77,7 @@ OAuth2 クライアント ID が未登録の場合は TRAQ_CLIENT_ID または -
 	}
 	loginCmd.Flags().Bool("browser", false, "OAuth2 authorization code flow (PKCE) でトークンを取得する")
 	loginCmd.Flags().Bool("manual", false, "ブラウザを開かず認可 URL のみを出力する (traq auth complete と組み合わせる)")
-	loginCmd.Flags().Var(&scopes, "scope", "OAuth2 スコープ (read または read,write)")
+	loginCmd.Flags().Var(&scopes, "scope", "OAuth2 スコープ (`read|read,write`)")
 	authCmd.AddCommand(loginCmd, completeCmd, logoutCmd, statusCmd)
 	return authCmd
 }

@@ -127,8 +127,8 @@ func newMessageSearchCmd(
 	searchCmd.Flags().BoolVar(&hasAudio, "has-audio", false, "音声付き投稿に絞る")
 	searchCmd.Flags().IntVar(&limit, "limit", message.DefaultSearchLimit, "取得する件数 (1-100)")
 	searchCmd.Flags().IntVar(&offset, "offset", 0, "読み飛ばす件数 (0-9900)")
-	searchCmd.Flags().Var(&sort, "sort", "取得する基準 (created または updated)")
-	searchCmd.Flags().Var(&order, "order", "取得する順序 (asc または desc)")
+	searchCmd.Flags().Var(&sort, "sort", "取得する基準 (`created|updated`)")
+	searchCmd.Flags().Var(&order, "order", "取得する順序 (`asc|desc`)")
 	return searchCmd
 }
 
