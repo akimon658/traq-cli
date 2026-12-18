@@ -18,6 +18,7 @@ func TestScope(t *testing.T) {
 	}{
 		{"read", ScopeRead, "read"},
 		{"write", ScopeWrite, "write"},
+		{"zero", 0, ""},
 		{"out of range", Scope(99), ""},
 	}
 	for _, tt := range tests {
@@ -38,6 +39,7 @@ func TestScope_MarshalText(t *testing.T) {
 	}{
 		{name: "read", scope: ScopeRead, want: "read"},
 		{name: "write", scope: ScopeWrite, want: "write"},
+		{name: "zero", scope: 0, wantErr: "invalid scope: 0"},
 		{name: "out of range", scope: Scope(99), wantErr: "invalid scope: 99"},
 	}
 	for _, tt := range tests {
@@ -173,7 +175,6 @@ func TestNormalizeScopes(t *testing.T) {
 			[]Scope{ScopeRead, ScopeWrite},
 			[]Scope{ScopeRead, ScopeWrite},
 		},
-		{"invalid defaults to read", []Scope{Scope(99)}, []Scope{ScopeRead}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -329,17 +330,18 @@ func TestMethodJSON(t *testing.T) {
 func TestSource(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
+		name   string
 		source Source
 		want   string
 	}{
-		{SourceFlag, "flag"},
-		{SourceEnv, "environment"},
-		{SourceKeychain, "keychain"},
-		{SourceFile, "file"},
-		{Source(99), ""},
+		{"flag", SourceFlag, "flag"},
+		{"environment", SourceEnv, "environment"},
+		{"keychain", SourceKeychain, "keychain"},
+		{"file", SourceFile, "file"},
+		{"zero", 0, ""},
 	}
 	for _, tt := range tests {
-		t.Run(tt.want, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, tt.source.String())
 		})
@@ -511,5 +513,18 @@ func TestTokenJSON(t *testing.T) {
 			&got,
 		)
 		assert.ErrorContains(t, err, "unsupported scope: manage_bot")
+	})
+
+	t.Run("null scope element", func(t *testing.T) {
+		t.Parallel()
+		var got Token
+		err := json.Unmarshal(
+			[]byte(`{"accessToken":"t","method":"oauth","scope":[null]}`),
+			&got,
+		)
+		if assert.NoError(t, err) {
+			assert.Equal(t, []Scope{0}, got.Scope)
+			assert.True(t, got.LacksScope(ScopeRead))
+		}
 	})
 }

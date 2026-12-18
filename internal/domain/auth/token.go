@@ -61,7 +61,7 @@ func (m *Method) UnmarshalText(text []byte) error {
 type Source int
 
 const (
-	SourceFlag Source = iota
+	SourceFlag Source = iota + 1
 	SourceEnv
 	SourceKeychain
 	SourceFile

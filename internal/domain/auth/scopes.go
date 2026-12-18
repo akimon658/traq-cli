@@ -9,7 +9,7 @@ import (
 type Scope int
 
 const (
-	ScopeRead Scope = iota
+	ScopeRead Scope = iota + 1
 	ScopeWrite
 )
 
