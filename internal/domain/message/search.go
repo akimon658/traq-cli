@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/moznion/go-optional"
@@ -55,14 +56,14 @@ func (s *Service) Search(
 	if from := CleanUserInputs(opts.From); len(from) > 0 {
 		ids, err := s.api.ResolveUserIDs(ctx, from)
 		if err != nil {
-			return SearchResult{}, exit.Usagef("invalid --from: %v", err)
+			return SearchResult{}, wrapUserResolveError("from", err)
 		}
 		q.From = optional.Some(ids)
 	}
 	if to := CleanUserInputs(opts.To); len(to) > 0 {
 		ids, err := s.api.ResolveUserIDs(ctx, to)
 		if err != nil {
-			return SearchResult{}, exit.Usagef("invalid --to: %v", err)
+			return SearchResult{}, wrapUserResolveError("to", err)
 		}
 		q.To = optional.Some(ids)
 	}
@@ -82,6 +83,14 @@ func (s *Service) Search(
 		TotalHits: result.TotalHits,
 		Msgs:      result.Hits,
 	}, nil
+}
+
+func wrapUserResolveError(field string, err error) error {
+	var ec *exit.Error
+	if errors.As(err, &ec) && ec.Code == exit.Usage {
+		return exit.Usagef("invalid %s: %s", field, ec.Error())
+	}
+	return err
 }
 
 // CleanUserInputs は StringSlice の空要素を取り除く。

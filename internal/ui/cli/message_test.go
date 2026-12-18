@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -341,7 +340,7 @@ func TestMessageSearch(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveUserIDs(gomock.Any(), []string{"@no-such-user-xyz"}).
-			Return(nil, errors.New("user not found"))
+			Return(nil, exit.Usagef("user not found"))
 
 		_, err := runCLIWithResolver(
 			t, unitEnv(), stubResolve(mc, nil),

@@ -31,6 +31,7 @@ func TestValidateListOptions(t *testing.T) {
 				var ec *exit.Error
 				if assert.ErrorAs(t, err, &ec) {
 					assert.Equal(t, exit.Usage, ec.Code)
+					assert.NotContains(t, err.Error(), "--")
 				}
 			})
 		}
@@ -67,6 +68,7 @@ func TestValidateSearchOptions(t *testing.T) {
 				var ec *exit.Error
 				if assert.ErrorAs(t, err, &ec) {
 					assert.Equal(t, exit.Usage, ec.Code)
+					assert.NotContains(t, err.Error(), "--")
 				}
 			})
 		}

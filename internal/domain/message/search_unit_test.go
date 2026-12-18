@@ -2,7 +2,6 @@ package message
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -90,7 +89,7 @@ func TestService_Search(t *testing.T) {
 		t.Parallel()
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveUserIDs(gomock.Any(), []string{"@no-such-user-xyz"}).
-			Return(nil, errors.New("user not found: @no-such-user-xyz"))
+			Return(nil, exit.Usagef("user not found: @no-such-user-xyz"))
 
 		opts := validSearchOptions()
 		opts.From = []string{"@no-such-user-xyz"}
@@ -98,6 +97,41 @@ func TestService_Search(t *testing.T) {
 		var ec *exit.Error
 		if assert.ErrorAs(t, err, &ec) {
 			assert.Equal(t, exit.Usage, ec.Code)
+			assert.ErrorContains(t, err, "invalid from:")
+			assert.NotContains(t, err.Error(), "--from")
+		}
+	})
+
+	t.Run("to user not found is usage", func(t *testing.T) {
+		t.Parallel()
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().ResolveUserIDs(gomock.Any(), []string{"@no-such-user-xyz"}).
+			Return(nil, exit.Usagef("user not found: @no-such-user-xyz"))
+
+		opts := validSearchOptions()
+		opts.To = []string{"@no-such-user-xyz"}
+		_, err := NewService(mc).Search(t.Context(), "foo", opts)
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+			assert.ErrorContains(t, err, "invalid to:")
+			assert.NotContains(t, err.Error(), "--to")
+		}
+	})
+
+	t.Run("from resolve runtime error propagates", func(t *testing.T) {
+		t.Parallel()
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().ResolveUserIDs(gomock.Any(), []string{"bad"}).
+			Return(nil, exit.Generalf("invalid user ID \"bad\": invalid uuid"))
+
+		opts := validSearchOptions()
+		opts.From = []string{"bad"}
+		_, err := NewService(mc).Search(t.Context(), "foo", opts)
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+			assert.NotContains(t, err.Error(), "invalid from:")
 		}
 	})
 

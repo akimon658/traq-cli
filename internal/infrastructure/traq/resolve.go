@@ -154,15 +154,15 @@ func (c *ClientImpl) ResolveUserIDs(ctx context.Context, inputs []string) ([]uui
 		}
 		name := strings.TrimPrefix(in, "@")
 		if name == "" {
-			return nil, fmt.Errorf("empty user name")
+			return nil, exit.Usagef("empty user name")
 		}
 		id, ok := nameToID[strings.ToLower(name)]
 		if !ok {
-			return nil, fmt.Errorf("user not found: %s", in)
+			return nil, exit.Usagef("user not found: %s", in)
 		}
 		parsed, err := uuid.Parse(id)
 		if err != nil {
-			return nil, fmt.Errorf("invalid user ID %q: %w", id, err)
+			return nil, exit.Generalf("invalid user ID %q: %v", id, err)
 		}
 		ids = append(ids, parsed)
 	}
