@@ -9,7 +9,6 @@ import (
 	"github.com/moznion/go-optional"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
-	"github.com/akimon658/traq-cli/internal/domain/traq"
 )
 
 // uuidFlag は UUID フラグを解釈する pflag.Value 実装。
@@ -40,50 +39,6 @@ func (f *uuidFlag) Set(value string) error {
 
 func (f *uuidFlag) Type() string {
 	return "uuid"
-}
-
-// orderFlag は traq.Order フラグを解釈する pflag.Value 実装。
-type orderFlag struct {
-	order traq.Order
-}
-
-func (f *orderFlag) String() string {
-	return f.order.String()
-}
-
-func (f *orderFlag) Set(value string) error {
-	var order traq.Order
-	if err := order.UnmarshalText([]byte(value)); err != nil {
-		return err
-	}
-	f.order = order
-	return nil
-}
-
-func (f *orderFlag) Type() string {
-	return "order"
-}
-
-// searchSortFlag は traq.SearchSort フラグを解釈する pflag.Value 実装。
-type searchSortFlag struct {
-	sort traq.SearchSort
-}
-
-func (f *searchSortFlag) String() string {
-	return f.sort.String()
-}
-
-func (f *searchSortFlag) Set(value string) error {
-	var sort traq.SearchSort
-	if err := sort.UnmarshalText([]byte(value)); err != nil {
-		return err
-	}
-	f.sort = sort
-	return nil
-}
-
-func (f *searchSortFlag) Type() string {
-	return "sort"
 }
 
 // scopesFlag は OAuth2 スコープフラグを解釈する pflag.Value 実装。

@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
-	"github.com/akimon658/traq-cli/internal/domain/traq"
 )
 
 func TestUUIDFlag(t *testing.T) {
@@ -33,36 +32,6 @@ func TestUUIDFlag(t *testing.T) {
 	assert.NoError(t, f.Set(""))
 	assert.True(t, f.opt.IsNone())
 	assert.Empty(t, f.String())
-}
-
-func TestOrderFlag(t *testing.T) {
-	t.Parallel()
-
-	f := &orderFlag{order: traq.OrderDesc}
-	assert.Equal(t, "order", f.Type())
-	assert.Equal(t, "desc", f.String())
-
-	assert.NoError(t, f.Set("asc"))
-	assert.Equal(t, traq.OrderAsc, f.order)
-	assert.Equal(t, "asc", f.String())
-
-	assert.Error(t, f.Set("up"))
-	assert.Equal(t, "asc", f.String())
-}
-
-func TestSearchSortFlag(t *testing.T) {
-	t.Parallel()
-
-	f := &searchSortFlag{sort: traq.SortCreated}
-	assert.Equal(t, "sort", f.Type())
-	assert.Equal(t, "created", f.String())
-
-	assert.NoError(t, f.Set("updated"))
-	assert.Equal(t, traq.SortUpdated, f.sort)
-	assert.Equal(t, "updated", f.String())
-
-	assert.Error(t, f.Set("asc"))
-	assert.Equal(t, "updated", f.String())
 }
 
 func TestScopesFlag(t *testing.T) {
