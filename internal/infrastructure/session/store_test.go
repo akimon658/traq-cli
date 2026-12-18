@@ -27,7 +27,7 @@ func testManualSession() auth.ManualSession {
 		RedirectURI: auth.ManualRedirectURI,
 		Origin:      "https://q.trap.jp",
 		ClientID:    "client-id",
-		Scopes:      []string{"read"},
+		Scopes:      []auth.Scope{auth.ScopeRead},
 		CreatedAt:   time.Now(),
 	}
 }
@@ -45,36 +45,37 @@ func TestManualSession(t *testing.T) {
 		assert.NoError(t, err)
 		assert.True(t, filepath.IsAbs(path))
 
-		got, found, err := ss.Load(now)
+		loaded, err := ss.Load(now)
+		assert.NoError(t, err)
+		if got, err := loaded.Take(); assert.NoError(t, err) {
+			// JSON 往復で monotonic clock が落ちるため、CreatedAt は時刻として比較する
+			assert.WithinDuration(t, want.CreatedAt, got.CreatedAt, 0)
+			assert.Equal(t, want.Verifier, got.Verifier)
+			assert.Equal(t, want.State, got.State)
+			assert.Equal(t, want.RedirectURI, got.RedirectURI)
+			assert.Equal(t, want.Origin, got.Origin)
+			assert.Equal(t, want.ClientID, got.ClientID)
+			assert.Equal(t, want.Scopes, got.Scopes)
+		}
+
+		found, err := ss.Delete()
 		assert.NoError(t, err)
 		assert.True(t, found)
-		// JSON 往復で monotonic clock が落ちるため、CreatedAt は時刻として比較する
-		assert.WithinDuration(t, want.CreatedAt, got.CreatedAt, 0)
-		assert.Equal(t, want.Verifier, got.Verifier)
-		assert.Equal(t, want.State, got.State)
-		assert.Equal(t, want.RedirectURI, got.RedirectURI)
-		assert.Equal(t, want.Origin, got.Origin)
-		assert.Equal(t, want.ClientID, got.ClientID)
-		assert.Equal(t, want.Scopes, got.Scopes)
 
-		found, err = ss.Delete()
+		loaded, err = ss.Load(now)
 		assert.NoError(t, err)
-		assert.True(t, found)
-
-		_, found, err = ss.Load(now)
-		assert.NoError(t, err)
-		assert.False(t, found)
+		assert.True(t, loaded.IsNone())
 	})
 
 	t.Run("missing", func(t *testing.T) {
 		t.Parallel()
 		ss := newTestSessionStore(t)
 
-		_, found, err := ss.Load(time.Now())
+		loaded, err := ss.Load(time.Now())
 		assert.NoError(t, err)
-		assert.False(t, found)
+		assert.True(t, loaded.IsNone())
 
-		found, err = ss.Delete()
+		found, err := ss.Delete()
 		assert.NoError(t, err)
 		assert.False(t, found)
 	})
@@ -88,14 +89,14 @@ func TestManualSession(t *testing.T) {
 		_, err := ss.Save(sess)
 		require.NoError(t, err)
 
-		_, found, err := ss.Load(time.Now())
+		loaded, err := ss.Load(time.Now())
 		assert.NoError(t, err)
-		assert.False(t, found, "expired session should be removed")
+		assert.True(t, loaded.IsNone(), "expired session should be removed")
 
 		// 期限切れセッションは Load 時に削除される
-		_, found, err = ss.Load(time.Now())
+		loaded, err = ss.Load(time.Now())
 		assert.NoError(t, err)
-		assert.False(t, found)
+		assert.True(t, loaded.IsNone())
 	})
 
 	t.Run("not yet expired", func(t *testing.T) {
@@ -107,9 +108,9 @@ func TestManualSession(t *testing.T) {
 		_, err := ss.Save(sess)
 		require.NoError(t, err)
 
-		_, found, err := ss.Load(time.Now())
+		loaded, err := ss.Load(time.Now())
 		assert.NoError(t, err)
-		assert.True(t, found)
+		assert.False(t, loaded.IsNone())
 	})
 
 	t.Run("broken file", func(t *testing.T) {
@@ -119,12 +120,29 @@ func TestManualSession(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(path, []byte("{broken"), sessionFilePerm))
 
-		_, _, err = ss.Load(time.Now())
+		_, err = ss.Load(time.Now())
 		assert.ErrorContains(t, err, "run 'traq auth login --manual' again")
 
-		_, found, lerr := ss.Load(time.Now())
+		loaded, lerr := ss.Load(time.Now())
 		assert.NoError(t, lerr)
-		assert.False(t, found, "broken session should be removed")
+		assert.True(t, loaded.IsNone(), "broken session should be removed")
+	})
+
+	t.Run("unknown scope rejected", func(t *testing.T) {
+		t.Parallel()
+		ss := newTestSessionStore(t)
+		path, err := ss.Save(testManualSession())
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, []byte(`{
+			"verifier": "v",
+			"state": "s",
+			"redirectURI": "http://127.0.0.1/callback",
+			"scopes": ["manage_bot"],
+			"createdAt": "2026-10-17T10:00:00Z"
+		}`), sessionFilePerm))
+
+		_, err = ss.Load(time.Now())
+		assert.ErrorContains(t, err, "run 'traq auth login --manual' again")
 	})
 
 	t.Run("rejects incomplete", func(t *testing.T) {

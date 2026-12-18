@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
@@ -23,7 +24,7 @@ func TestService_ResolveToken(t *testing.T) {
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "env-token")
 		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
-			assert.Equal(t, "environment", rt.Source)
+			assert.Equal(t, auth.SourceEnv, rt.Source)
 			assert.Equal(t, "env-token", rt.Token.AccessToken)
 		}
 	})
@@ -34,7 +35,7 @@ func TestService_ResolveToken(t *testing.T) {
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "flag-token", "env-token")
 		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
-			assert.Equal(t, "flag", rt.Source)
+			assert.Equal(t, auth.SourceFlag, rt.Source)
 			assert.Equal(t, "flag-token", rt.Token.AccessToken)
 		}
 	})
@@ -42,17 +43,20 @@ func TestService_ResolveToken(t *testing.T) {
 	t.Run("from store", func(t *testing.T) {
 		t.Parallel()
 		ms := auth.NewMockStore(gomock.NewController(t))
-		ms.EXPECT().Load().Return(auth.Token{
-			Method:      auth.MethodOAuth,
-			AccessToken: "stored-token",
-			Scope:       []string{auth.ScopeRead},
-			Origin:      auth.DefaultOrigin,
-			ExpiresAt:   time.Now().Add(24 * time.Hour),
-		}, "keychain", true, nil).Times(1)
+		ms.EXPECT().Load().Return(optional.Some(auth.StoredToken{
+			Token: auth.Token{
+				Method:      optional.Some(auth.MethodOAuth),
+				AccessToken: "stored-token",
+				Scope:       []auth.Scope{auth.ScopeRead},
+				Origin:      auth.DefaultOrigin,
+				ExpiresAt:   time.Now().Add(24 * time.Hour),
+			},
+			Source: auth.SourceKeychain,
+		}), nil).Times(1)
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "")
 		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {
-			assert.Equal(t, "keychain", rt.Source)
+			assert.Equal(t, auth.SourceKeychain, rt.Source)
 			assert.Equal(t, "stored-token", rt.Token.AccessToken)
 		}
 	})
@@ -60,7 +64,7 @@ func TestService_ResolveToken(t *testing.T) {
 	t.Run("not authenticated", func(t *testing.T) {
 		t.Parallel()
 		ms := auth.NewMockStore(gomock.NewController(t))
-		ms.EXPECT().Load().Return(auth.Token{}, "", false, nil).Times(1)
+		ms.EXPECT().Load().Return(optional.None[auth.StoredToken](), nil).Times(1)
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		_, err := svc.ResolveToken(t.Context(), "", "")
 		var ec *exit.Error
@@ -72,11 +76,14 @@ func TestService_ResolveToken(t *testing.T) {
 	t.Run("expired without refresh token", func(t *testing.T) {
 		t.Parallel()
 		ms := auth.NewMockStore(gomock.NewController(t))
-		ms.EXPECT().Load().Return(auth.Token{
-			Method:      auth.MethodOAuth,
-			AccessToken: "expired-token",
-			ExpiresAt:   time.Now().Add(-1 * time.Hour),
-		}, "keychain", true, nil).Times(1)
+		ms.EXPECT().Load().Return(optional.Some(auth.StoredToken{
+			Token: auth.Token{
+				Method:      optional.Some(auth.MethodOAuth),
+				AccessToken: "expired-token",
+				ExpiresAt:   time.Now().Add(-1 * time.Hour),
+			},
+			Source: auth.SourceKeychain,
+		}), nil).Times(1)
 		svc := NewService(auth.DefaultOrigin, "client", ms, nil)
 		_, err := svc.ResolveToken(t.Context(), "", "")
 		var ec *exit.Error
@@ -101,19 +108,25 @@ func TestService_ResolveToken(t *testing.T) {
 
 		ms := auth.NewMockStore(gomock.NewController(t))
 		stored := auth.Token{
-			Method:       auth.MethodOAuth,
+			Method:       optional.Some(auth.MethodOAuth),
 			AccessToken:  "old-access",
 			RefreshToken: "old-refresh",
-			Scope:        []string{auth.ScopeRead},
+			Scope:        []auth.Scope{auth.ScopeRead},
 			Origin:       srv.URL,
 			ExpiresAt:    time.Now().Add(-time.Hour),
 		}
-		ms.EXPECT().Load().Return(stored, "keychain", true, nil).Times(1)
-		ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-			assert.Equal(t, "new-access", tok.AccessToken)
-			assert.Equal(t, "new-refresh", tok.RefreshToken)
-			return "keychain", nil
-		}).Times(1)
+		ms.EXPECT().
+			Load().
+			Return(optional.Some(auth.StoredToken{Token: stored, Source: auth.SourceKeychain}), nil).
+			Times(1)
+		ms.EXPECT().
+			Save(gomock.Any()).
+			DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+				assert.Equal(t, "new-access", tok.AccessToken)
+				assert.Equal(t, "new-refresh", tok.RefreshToken)
+				return auth.SourceKeychain, nil
+			}).
+			Times(1)
 		svc := NewService(srv.URL, "client", ms, nil)
 		rt, err := svc.ResolveToken(t.Context(), "", "")
 		if assert.NoError(t, err) && assert.NotNil(t, rt.Token) {

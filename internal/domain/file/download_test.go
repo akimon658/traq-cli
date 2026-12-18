@@ -8,23 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
 
 const testFileID = "33333333-3333-3333-3333-333333333333"
-
-func TestValidateFileID(t *testing.T) {
-	t.Parallel()
-
-	assert.NoError(t, ValidateFileID(testFileID))
-
-	err := ValidateFileID("not-a-uuid")
-	var ec *exit.Error
-	if assert.ErrorAs(t, err, &ec) {
-		assert.Equal(t, exit.Usage, ec.Code)
-	}
-}
 
 func TestResolveDestPath(t *testing.T) {
 	t.Parallel()

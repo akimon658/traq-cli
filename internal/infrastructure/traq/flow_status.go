@@ -19,7 +19,7 @@ import (
 // この場合は表示を行わずにそのまま返すこと。
 type Status struct {
 	Origin    string
-	Source    string
+	Source    auth.Source
 	Token     auth.Token
 	Me        *gotraq.MyUserDetail
 	VerifyErr error

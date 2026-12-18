@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
@@ -43,6 +44,36 @@ func TestAuthLogin(t *testing.T) {
 			assert.Equal(t, exit.Usage, ec.Code)
 		}
 		assert.ErrorContains(t, err, "cannot combine --token with --manual")
+	})
+
+	t.Run("usage token and browser", func(t *testing.T) {
+		t.Parallel()
+		_, err := runCLI(t, unitEnv(), "auth", "login", "--token", "t", "--browser")
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "cannot combine --token with --browser")
+	})
+
+	t.Run("usage token with unsupported scope", func(t *testing.T) {
+		t.Parallel()
+		_, err := runCLI(t, unitEnv(), "auth", "login", "--token", "t", "--scope", "invalid")
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "unsupported scope: invalid")
+	})
+
+	t.Run("usage unsupported scope", func(t *testing.T) {
+		t.Parallel()
+		_, err := runCLI(t, unitEnv(), "auth", "login", "--manual", "--scope", "manage_bot")
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+		assert.ErrorContains(t, err, "unsupported scope: manage_bot")
 	})
 
 	t.Run("usage manual without client id", func(t *testing.T) {
@@ -105,8 +136,10 @@ func TestAuthComplete(t *testing.T) {
 		t.Parallel()
 		mp := auth.NewMockSessionStore(gomock.NewController(t))
 		mp.EXPECT().Load(gomock.Any()).DoAndReturn(
-			func(time.Time) (auth.ManualSession, bool, error) {
-				return auth.ManualSession{Verifier: "v", State: "right"}, true, nil
+			func(time.Time) (optional.Option[auth.ManualSession], error) {
+				return optional.Some(
+					auth.ManualSession{Verifier: "v", State: "right"},
+				), nil
 			},
 		).Times(1)
 		ms := auth.NewMockStore(gomock.NewController(t))
@@ -126,7 +159,7 @@ func TestAuthComplete(t *testing.T) {
 	t.Run("no pending login", func(t *testing.T) {
 		t.Parallel()
 		mp := auth.NewMockSessionStore(gomock.NewController(t))
-		mp.EXPECT().Load(gomock.Any()).Return(auth.ManualSession{}, false, nil).Times(1)
+		mp.EXPECT().Load(gomock.Any()).Return(optional.None[auth.ManualSession](), nil).Times(1)
 
 		e := &config.Env{Store: auth.NewMockStore(gomock.NewController(t)), Sessions: mp}
 		_, err := runCLI(

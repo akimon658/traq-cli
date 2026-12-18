@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/moznion/go-optional"
 )
 
 // ManualRedirectURI は手動ログイン (traq auth login --manual) で使う redirect URI。
@@ -26,7 +28,7 @@ type ManualSession struct {
 	RedirectURI string    `json:"redirectURI"`
 	Origin      string    `json:"origin"`
 	ClientID    string    `json:"clientId"`
-	Scopes      []string  `json:"scopes,omitempty"`
+	Scopes      []Scope   `json:"scopes,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
@@ -39,7 +41,7 @@ func (s ManualSession) Expired(now time.Time) bool {
 
 type SessionStore interface {
 	Save(s ManualSession) (string, error)
-	Load(now time.Time) (ManualSession, bool, error)
+	Load(now time.Time) (optional.Option[ManualSession], error)
 	Delete() (bool, error)
 }
 

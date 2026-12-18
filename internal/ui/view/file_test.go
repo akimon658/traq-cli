@@ -14,7 +14,7 @@ func TestWriteFileSaved(t *testing.T) {
 
 	var buf bytes.Buffer
 	err := WriteFileSaved(&buf, file.DownloadResult{
-		FileID: testFileID1,
+		FileID: testFileUUID1,
 		Path:   "./report.pdf",
 		Size:   12345,
 	})

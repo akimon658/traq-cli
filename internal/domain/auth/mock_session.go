@@ -13,6 +13,7 @@ import (
 	reflect "reflect"
 	time "time"
 
+	optional "github.com/moznion/go-optional"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -56,13 +57,12 @@ func (mr *MockSessionStoreMockRecorder) Delete() *gomock.Call {
 }
 
 // Load mocks base method.
-func (m *MockSessionStore) Load(now time.Time) (ManualSession, bool, error) {
+func (m *MockSessionStore) Load(now time.Time) (optional.Option[ManualSession], error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Load", now)
-	ret0, _ := ret[0].(ManualSession)
-	ret1, _ := ret[1].(bool)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
+	ret0, _ := ret[0].(optional.Option[ManualSession])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Load indicates an expected call of Load.

@@ -20,7 +20,7 @@
 
 - 対象と同パッケージの `*_test.go` に置く
 - テスト関数は対象メソッド・関数ごとに1つ作り、ケースは `t.Run` サブテストに書く
-  - 例: `TestService_List`、`TestClient_ResolveChannelID`、`TestWriteMessageList`、`TestValidateFileID`
+  - 例: `TestService_List`、`TestClient_ResolveChannelID`、`TestWriteMessageList`、`TestValidateListOptions`
   - 同一対象を `TestMessageList` / `TestMessageListLimitSummary` のように分割しない
 - 実 traQ を使うテストは `internal/infrastructure/traq` の `traq_test.go` の `TestMain` が起動する compose スタックを使い、`-short` ではスキップする
 

@@ -23,6 +23,7 @@ func newAuthCmd(newEnv func() *config.Env, flags *globalFlags) *cobra.Command {
 		Use:   "auth",
 		Short: "認証サブコマンド (login / logout / status)",
 	}
+	scopes := scopesFlag{scopes: []auth.Scope{auth.ScopeRead}}
 	loginCmd := &cobra.Command{
 		Use:   "login",
 		Short: "traQ にログインする",
@@ -40,7 +41,7 @@ SSH 先や headless 環境など、ブラウザが同マシンで開けない場
 
 OAuth2 クライアント ID が未登録の場合は TRAQ_CLIENT_ID または --client-id を設定してください。`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runLogin(cmd, newEnv, flags)
+			return runLogin(cmd, newEnv, flags, scopes.scopes)
 		},
 	}
 	logoutCmd := &cobra.Command{
@@ -76,12 +77,17 @@ OAuth2 クライアント ID が未登録の場合は TRAQ_CLIENT_ID または -
 	}
 	loginCmd.Flags().Bool("browser", false, "OAuth2 authorization code flow (PKCE) でトークンを取得する")
 	loginCmd.Flags().Bool("manual", false, "ブラウザを開かず認可 URL のみを出力する (traq auth complete と組み合わせる)")
-	loginCmd.Flags().String("scope", "read", "OAuth2 スコープ (read または read,write)")
+	loginCmd.Flags().Var(&scopes, "scope", "OAuth2 スコープ (`read|read,write`)")
 	authCmd.AddCommand(loginCmd, completeCmd, logoutCmd, statusCmd)
 	return authCmd
 }
 
-func runLogin(cmd *cobra.Command, newEnv func() *config.Env, flags *globalFlags) error {
+func runLogin(
+	cmd *cobra.Command,
+	newEnv func() *config.Env,
+	flags *globalFlags,
+	scopes []auth.Scope,
+) error {
 	e := newEnv()
 	flags.apply(cmd, e)
 	browser, err := cmd.Flags().GetBool("browser")
@@ -92,15 +98,14 @@ func runLogin(cmd *cobra.Command, newEnv func() *config.Env, flags *globalFlags)
 	if err != nil {
 		return err
 	}
-	scopeFlag, err := cmd.Flags().GetString("scope")
-	if err != nil {
-		return err
-	}
 	svc := newService(e)
 
 	if cmd.Flags().Changed("token") {
 		if manual {
 			return exit.UsageError(errors.New("cannot combine --token with --manual"))
+		}
+		if browser {
+			return exit.UsageError(errors.New("cannot combine --token with --browser"))
 		}
 		t, venue, err := svc.LoginWithToken(cmd.Context(), e.TokenOverride)
 		if err != nil {
@@ -112,7 +117,7 @@ func runLogin(cmd *cobra.Command, newEnv func() *config.Env, flags *globalFlags)
 		if browser {
 			return exit.UsageError(errors.New("cannot combine --browser with --manual"))
 		}
-		return runManualLogin(svc, scopeFlag, cmd.OutOrStdout())
+		return runManualLogin(svc, scopes, cmd.OutOrStdout())
 	}
 	if !browser {
 		return exit.UsageError(errors.New("specify either --browser, --manual or --token <TOKEN>"))
@@ -121,7 +126,7 @@ func runLogin(cmd *cobra.Command, newEnv func() *config.Env, flags *globalFlags)
 		svc:         svc,
 		openBrowser: openBrowser,
 		out:         cmd.OutOrStdout(),
-	}.run(cmd.Context(), scopeFlag)
+	}.run(cmd.Context(), scopes)
 }
 
 // browserLogin はブラウザログインに必要な常駐依存を束ねる。
@@ -134,9 +139,9 @@ type browserLogin struct {
 // run はブラウザログインを実行する。
 func (b browserLogin) run(
 	ctx context.Context,
-	scopeFlag string,
+	scopes []auth.Scope,
 ) error {
-	sess, err := b.svc.PrepareBrowserLogin(scopeFlag)
+	sess, err := b.svc.PrepareBrowserLogin(scopes)
 	if err != nil {
 		return err
 	}
@@ -166,8 +171,8 @@ func (b browserLogin) run(
 	return view.WriteLoginSuccessWithScopes(b.out, t, venue)
 }
 
-func runManualLogin(svc *infratraq.Service, scopeFlag string, out io.Writer) error {
-	authorizeURL, err := svc.StartManualLogin(scopeFlag)
+func runManualLogin(svc *infratraq.Service, scopes []auth.Scope, out io.Writer) error {
+	authorizeURL, err := svc.StartManualLogin(scopes)
 	if err != nil {
 		return err
 	}

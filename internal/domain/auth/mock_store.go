@@ -12,6 +12,7 @@ package auth
 import (
 	reflect "reflect"
 
+	optional "github.com/moznion/go-optional"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -55,14 +56,12 @@ func (mr *MockStoreMockRecorder) Delete() *gomock.Call {
 }
 
 // Load mocks base method.
-func (m *MockStore) Load() (Token, string, bool, error) {
+func (m *MockStore) Load() (optional.Option[StoredToken], error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Load")
-	ret0, _ := ret[0].(Token)
-	ret1, _ := ret[1].(string)
-	ret2, _ := ret[2].(bool)
-	ret3, _ := ret[3].(error)
-	return ret0, ret1, ret2, ret3
+	ret0, _ := ret[0].(optional.Option[StoredToken])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Load indicates an expected call of Load.
@@ -72,10 +71,10 @@ func (mr *MockStoreMockRecorder) Load() *gomock.Call {
 }
 
 // Save mocks base method.
-func (m *MockStore) Save(t Token) (string, error) {
+func (m *MockStore) Save(t Token) (Source, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Save", t)
-	ret0, _ := ret[0].(string)
+	ret0, _ := ret[0].(Source)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

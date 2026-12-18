@@ -52,5 +52,5 @@ type FinishRequest struct {
 	Code           string
 	RedirectURI    string
 	Verifier       string
-	FallbackScopes []string
+	FallbackScopes []auth.Scope
 }

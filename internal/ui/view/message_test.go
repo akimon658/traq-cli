@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/moznion/go-optional"
 	"github.com/stretchr/testify/assert"
@@ -22,6 +23,11 @@ const (
 	testQuoteID1 = "11111111-1111-1111-1111-111111111111"
 	testFileID1  = "33333333-3333-3333-3333-333333333333"
 	testOrigin   = "https://q.trap.jp"
+)
+
+var (
+	testQuoteUUID1 = uuid.MustParse(testQuoteID1)
+	testFileUUID1  = uuid.MustParse(testFileID1)
 )
 
 // stubUsers は GetUserByID を map 参照でモックする。未登録IDはエラーにしフォールバックさせる。
@@ -132,7 +138,7 @@ func TestWriteMessageList(t *testing.T) {
 
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: msgs,
 		}))
 
@@ -162,7 +168,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -197,7 +203,7 @@ func TestWriteMessageList(t *testing.T) {
 
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: msgs,
 		}))
 
@@ -236,7 +242,7 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
-			Order: "desc",
+			Order: itraq.OrderDesc,
 			Msgs:  msgs,
 			Unread: optional.Some(traq.UnreadChannel{
 				ChannelId:       "c1",
@@ -268,7 +274,7 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
-			Order: "desc",
+			Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -301,7 +307,7 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 10,
-			Order: "desc",
+			Order: itraq.OrderDesc,
 			Msgs:  msgs,
 			Unread: optional.Some(traq.UnreadChannel{
 				ChannelId:       "c1",
@@ -336,7 +342,7 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label: "#general",
 			Limit: 2,
-			Order: "desc",
+			Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -357,7 +363,7 @@ func TestWriteMessageList(t *testing.T) {
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
 			Label:      "#general",
 			Limit:      10,
-			Order:      "desc",
+			Order:      itraq.OrderDesc,
 			Msgs:       nil,
 			UnreadOnly: true,
 		}))
@@ -373,7 +379,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
 		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{Id: "m1", UserId: "missing", CreatedAt: base, UpdatedAt: base}},
 		})
 		assert.NoError(t, err)
@@ -396,7 +402,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, jst, passthroughParser(t))
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -414,7 +420,7 @@ func TestWriteMessageList(t *testing.T) {
 		})
 		stubStamps(mc, map[string]string{"s1": "ok"})
 		stubSelf(mc, "", nil)
-		mc.EXPECT().GetMessage(gomock.Any(), testQuoteID1).Return(&traq.Message{
+		mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
 			Id: "m2", UserId: "u2", Content: "quoted body",
 			CreatedAt: qtime, UpdatedAt: qtime,
 		}, nil).AnyTimes()
@@ -426,7 +432,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -446,7 +452,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubUsers(mc, map[string]traq.User{"u1": {Id: "u1", Name: "alice", DisplayName: "alice"}})
 		stubStamps(mc, map[string]string{})
 		stubSelf(mc, "", nil)
-		mc.EXPECT().GetMessage(gomock.Any(), testQuoteID1).
+		mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).
 			Return(nil, errors.New("gone")).AnyTimes()
 		mp := parsedParser(
 			t,
@@ -456,7 +462,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -475,7 +481,7 @@ func TestWriteMessageList(t *testing.T) {
 		})
 		stubStamps(mc, map[string]string{})
 		stubSelf(mc, "", nil)
-		mc.EXPECT().GetMessage(gomock.Any(), testQuoteID1).Return(&traq.Message{
+		mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
 			Id: "m2", UserId: "u2", Content: "raw quoted",
 			CreatedAt: qtime, UpdatedAt: qtime,
 		}, nil).AnyTimes()
@@ -488,7 +494,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -498,6 +504,35 @@ func TestWriteMessageList(t *testing.T) {
 		assert.Contains(t, out, "引用 @carol (Carol) 2026-10-16T09:00:00Z id:m2")
 		assert.NotContains(t, out, "引用 @carol (Carol) 2026-10-16T09:00:00Z id:m2\n  ")
 	})
+	t.Run("invalid quote and file id fallback", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := itraq.NewMockClient(gomock.NewController(t))
+		stubUsers(mc, map[string]traq.User{"u1": {Id: "u1", Name: "alice", DisplayName: "alice"}})
+		stubStamps(mc, map[string]string{})
+		stubSelf(mc, "", nil)
+		mp := parsedParser(
+			t,
+			text.Parsed{
+				Body:     "hi",
+				QuoteIDs: []string{"not-a-uuid"},
+				FileIDs:  []string{"not-a-uuid"},
+			},
+			text.Parsed{},
+		)
+		r := newTestRenderer(mc, time.UTC, mp)
+		var buf bytes.Buffer
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+			Msgs: []traq.Message{{
+				Id: "m1", UserId: "u1", Content: "raw content",
+				CreatedAt: base, UpdatedAt: base,
+			}},
+		}))
+		out := buf.String()
+		assert.Contains(t, out, "引用 (取得失敗 id:not-a-uuid)")
+		assert.Contains(t, out, "  (取得失敗 id:not-a-uuid)")
+	})
 	t.Run("file section", func(t *testing.T) {
 		t.Parallel()
 		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
@@ -505,7 +540,7 @@ func TestWriteMessageList(t *testing.T) {
 		stubUsers(mc, map[string]traq.User{"u1": {Id: "u1", Name: "alice", DisplayName: "alice"}})
 		stubStamps(mc, map[string]string{})
 		stubSelf(mc, "", nil)
-		mc.EXPECT().GetFileMeta(gomock.Any(), testFileID1).Return(&traq.FileInfo{
+		mc.EXPECT().GetFileMeta(gomock.Any(), testFileUUID1).Return(&traq.FileInfo{
 			Id: testFileID1, Name: "report.pdf", Mime: "application/pdf", Size: 12345,
 		}, nil).AnyTimes()
 		mp := parsedParser(
@@ -516,7 +551,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -537,7 +572,8 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "search \"foo\"", Limit: 10, Offset: 0, Sort: "created", Order: "desc",
+			Label: "search \"foo\"", Limit: 10, Offset: 0,
+			Sort: itraq.SortCreated, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello foo", CreatedAt: base, UpdatedAt: base},
 			},
@@ -571,7 +607,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -596,7 +632,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -616,7 +652,7 @@ func TestWriteMessageList(t *testing.T) {
 		})
 		stubStamps(mc, map[string]string{})
 		stubSelf(mc, "me", nil)
-		mc.EXPECT().GetMessage(gomock.Any(), testQuoteID1).Return(&traq.Message{
+		mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
 			Id: "q1", UserId: "u2", Content: "raw quoted",
 			CreatedAt: base, UpdatedAt: base,
 		}, nil).AnyTimes()
@@ -628,7 +664,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: "desc",
+			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -657,7 +693,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -674,7 +710,7 @@ func TestWriteMessageList(t *testing.T) {
 		})
 		stubStamps(mc, map[string]string{})
 		stubSelf(mc, "", nil)
-		mc.EXPECT().GetMessage(gomock.Any(), testQuoteID1).Return(&traq.Message{
+		mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
 			Id: "q1", UserId: "u2", Content: "raw quoted",
 			CreatedAt: base, UpdatedAt: base,
 		}, nil).AnyTimes()
@@ -689,7 +725,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
 		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -706,7 +742,7 @@ func TestWriteMessageList(t *testing.T) {
 		r := newTestRenderer(mc, time.UTC, nil)
 		var buf bytes.Buffer
 		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: "desc",
+			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -846,15 +882,15 @@ func TestFormatQuoteUserNotFoundFallback(t *testing.T) {
 	stubUsers(mc, map[string]traq.User{})
 	stubStamps(mc, map[string]string{})
 	stubSelf(mc, "", nil)
-	mc.EXPECT().GetMessage(gomock.Any(), "q1").Return(&traq.Message{
-		Id:        "q1",
+	mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
+		Id:        testQuoteID1,
 		UserId:    "gone",
 		Content:   "quoted text",
 		CreatedAt: base,
 		UpdatedAt: base,
 	}, nil).AnyTimes()
 	r := newTestRenderer(mc, time.UTC, passthroughParser(t))
-	lines, err := r.formatQuote(t.Context(), "q1")
+	lines, err := r.formatQuote(t.Context(), testQuoteID1)
 	assert.NoError(t, err)
 	out := strings.Join(lines, "\n")
 	assert.Contains(t, out, "(ユーザー解決失敗 id:gone)")
@@ -874,8 +910,8 @@ func TestFormatQuoteParseError(t *testing.T) {
 	stubUsers(mc, map[string]traq.User{"u1": {Id: "u1", Name: "alice", DisplayName: "alice"}})
 	stubStamps(mc, map[string]string{})
 	stubSelf(mc, "", nil)
-	mc.EXPECT().GetMessage(gomock.Any(), "q1").Return(&traq.Message{
-		Id:        "q1",
+	mc.EXPECT().GetMessage(gomock.Any(), testQuoteUUID1).Return(&traq.Message{
+		Id:        testQuoteID1,
 		UserId:    "u1",
 		Content:   "quoted text",
 		CreatedAt: base,
@@ -885,7 +921,7 @@ func TestFormatQuoteParseError(t *testing.T) {
 	mp.EXPECT().ParseQuote(gomock.Any(), gomock.Any()).
 		Return(text.Parsed{}, errors.New("quote parse failed")).AnyTimes()
 	r := newTestRenderer(mc, time.UTC, mp)
-	_, err := r.formatQuote(t.Context(), "q1")
+	_, err := r.formatQuote(t.Context(), testQuoteID1)
 	assert.Error(t, err)
 }
 

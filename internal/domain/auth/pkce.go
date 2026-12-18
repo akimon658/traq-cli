@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"math/big"
 	"net/url"
-	"strings"
 )
 
 const pkceAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -46,12 +45,12 @@ func NewPKCE() (PKCE, error) {
 }
 
 // AuthorizeURL は認可 URL を組み立てる。
-func (pk PKCE) AuthorizeURL(origin, clientID, redirectURI string, scopes []string) string {
+func (pk PKCE) AuthorizeURL(origin, clientID, redirectURI string, scopes []Scope) string {
 	q := url.Values{
 		"response_type":         {"code"},
 		"client_id":             {clientID},
 		"redirect_uri":          {redirectURI},
-		"scope":                 {strings.Join(scopes, " ")},
+		"scope":                 {FormatScopes(scopes, " ")},
 		"state":                 {pk.State},
 		"code_challenge":        {pk.Challenge},
 		"code_challenge_method": {"S256"},

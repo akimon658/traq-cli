@@ -4,9 +4,64 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/moznion/go-optional"
+
+	"github.com/akimon658/traq-cli/internal/domain/auth"
 )
+
+// uuidFlag は UUID フラグを解釈する pflag.Value 実装。
+type uuidFlag struct {
+	opt optional.Option[uuid.UUID]
+}
+
+func (f *uuidFlag) String() string {
+	id, err := f.opt.Take()
+	if err != nil {
+		return ""
+	}
+	return id.String()
+}
+
+func (f *uuidFlag) Set(value string) error {
+	if value == "" {
+		f.opt = optional.None[uuid.UUID]()
+		return nil
+	}
+	id, err := uuid.Parse(value)
+	if err != nil {
+		return err
+	}
+	f.opt = optional.Some(id)
+	return nil
+}
+
+func (f *uuidFlag) Type() string {
+	return "uuid"
+}
+
+// scopesFlag は OAuth2 スコープフラグを解釈する pflag.Value 実装。
+type scopesFlag struct {
+	scopes []auth.Scope
+}
+
+func (f *scopesFlag) String() string {
+	return auth.FormatScopes(f.scopes, ",")
+}
+
+func (f *scopesFlag) Set(value string) error {
+	parsed, err := auth.ParseScopes(value)
+	if err != nil {
+		return err
+	}
+	f.scopes = auth.NormalizeScopes(parsed)
+	return nil
+}
+
+func (f *scopesFlag) Type() string {
+	return "scopes"
+}
 
 // timeFlag は日時フラグを解釈する pflag.Value 実装。
 type timeFlag struct {

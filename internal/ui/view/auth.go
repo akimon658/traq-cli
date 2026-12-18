@@ -6,11 +6,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/moznion/go-optional"
+
 	"github.com/akimon658/traq-cli/internal/domain/auth"
 )
 
 // WriteAuthStatus は現在の認証状態を可読性の高いテキストで出力する。
-func WriteAuthStatus(w io.Writer, origin, source string, t auth.Token) error {
+func WriteAuthStatus(
+	w io.Writer,
+	origin string,
+	source auth.Source,
+	t auth.Token,
+) error {
 	lines := []string{
 		fmt.Sprintf("origin: %s", origin),
 		fmt.Sprintf("source: %s", source),
@@ -24,8 +31,8 @@ func WriteAuthStatus(w io.Writer, origin, source string, t auth.Token) error {
 	if t.UserID != "" {
 		lines = append(lines, fmt.Sprintf("userId: %s", t.UserID))
 	}
-	if t.Method == auth.MethodOAuth && len(t.Scope) > 0 {
-		lines = append(lines, fmt.Sprintf("scopes: %s", strings.Join(t.Scope, ",")))
+	if m, err := t.Method.Take(); err == nil && m == auth.MethodOAuth && len(t.Scope) > 0 {
+		lines = append(lines, fmt.Sprintf("scopes: %s", auth.FormatScopes(t.Scope, ",")))
 	}
 	if !t.ExpiresAt.IsZero() {
 		lines = append(lines, fmt.Sprintf("expiresAt: %s", t.ExpiresAt.Format(time.RFC3339)))
@@ -37,29 +44,27 @@ func WriteAuthStatus(w io.Writer, origin, source string, t auth.Token) error {
 // AuthStatusMethod は表示用の認証種別を返す。不明な場合は空文字。
 func AuthStatusMethod(t *auth.Token) string {
 	if t.UserBot {
-		return string(auth.MethodBot)
+		return auth.MethodBot.String()
 	}
-	switch t.Method {
-	case auth.MethodBot, auth.MethodOAuth:
-		return string(t.Method)
-	default:
-		return ""
+	if m, err := t.Method.Take(); err == nil && (m == auth.MethodBot || m == auth.MethodOAuth) {
+		return m.String()
 	}
+	return ""
 }
 
 // MethodLabel は bot フラグと method から表示用ラベルを返す。
-func MethodLabel(m auth.Method, bot bool) string {
+func MethodLabel(m optional.Option[auth.Method], bot bool) string {
 	if bot {
 		return "bot"
 	}
-	if m == auth.MethodOAuth {
+	if v, err := m.Take(); err == nil && v == auth.MethodOAuth {
 		return "user"
 	}
 	return "unknown"
 }
 
 // WriteLoginSuccess はトークン登録完了の1行を出力する。
-func WriteLoginSuccess(w io.Writer, t auth.Token, venue string) error {
+func WriteLoginSuccess(w io.Writer, t auth.Token, venue auth.Source) error {
 	_, err := fmt.Fprintf(
 		w,
 		"signed in: @%s (%s)\nstorage: %s\n",
@@ -71,13 +76,17 @@ func WriteLoginSuccess(w io.Writer, t auth.Token, venue string) error {
 }
 
 // WriteLoginSuccessWithScopes は OAuth ログイン完了の1行 (スコープ付き) を出力する。
-func WriteLoginSuccessWithScopes(w io.Writer, t auth.Token, venue string) error {
+func WriteLoginSuccessWithScopes(
+	w io.Writer,
+	t auth.Token,
+	venue auth.Source,
+) error {
 	_, err := fmt.Fprintf(
 		w,
 		"signed in: @%s (%s) scopes: %s\nstorage: %s\n",
 		t.UserName,
 		MethodLabel(t.Method, t.UserBot),
-		strings.Join(t.Scope, ","),
+		auth.FormatScopes(t.Scope, ","),
 		venue,
 	)
 	return err

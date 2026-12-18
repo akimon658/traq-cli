@@ -14,7 +14,7 @@ import (
 // ResolvedToken は解決済みトークンとその出所 (flag / environment / keychain / file) を保持する。
 type ResolvedToken struct {
 	Token  *auth.Token
-	Source string
+	Source auth.Source
 }
 
 // ResolveToken はトークンを --token > TRAQ_ACCESS_TOKEN > 保存済みの順で解決する。
@@ -25,24 +25,26 @@ func (s *Service) ResolveToken(
 ) (ResolvedToken, error) {
 	t := cmp.Or(tokenOverride, accessToken)
 	if t != "" {
-		source := "environment"
+		source := auth.SourceEnv
 		if tokenOverride != "" {
-			source = "flag"
+			source = auth.SourceFlag
 		}
 		return ResolvedToken{
 			Token:  &auth.Token{Origin: s.origin, AccessToken: t},
 			Source: source,
 		}, nil
 	}
-	stored, source, found, err := s.store.Load()
+	loaded, err := s.store.Load()
 	if err != nil {
 		return ResolvedToken{}, err
 	}
-	if !found {
+	st, err := loaded.Take()
+	if err != nil {
 		return ResolvedToken{}, exit.AuthRequiredError(
 			errors.New("not authenticated: run 'traq auth login'"),
 		)
 	}
+	stored := st.Token
 	if stored.Expired() {
 		if stored.RefreshToken == "" {
 			return ResolvedToken{}, exit.AuthRequiredError(
@@ -63,12 +65,12 @@ func (s *Service) ResolveToken(
 		}
 		stored = nt
 	}
-	return ResolvedToken{Token: &stored, Source: source}, nil
+	return ResolvedToken{Token: &stored, Source: st.Source}, nil
 }
 
 // RefreshToken は OAuth トークンを更新する。Bot トークン等は更新できない。
 func (s *Service) RefreshToken(ctx context.Context, t *auth.Token) (auth.Token, error) {
-	if t.Method != auth.MethodOAuth {
+	if m, err := t.Method.Take(); err != nil || m != auth.MethodOAuth {
 		return auth.Token{}, errors.New("this token type cannot be refreshed")
 	}
 	if t.RefreshToken == "" {

@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/akimon658/traq-cli/internal/domain/auth"
+	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
 
 func TestClient_ResolveUserIDs(t *testing.T) {
@@ -53,42 +55,73 @@ func TestClient_ResolveUserIDs(t *testing.T) {
 	}
 
 	const (
-		aliceID       = "11111111-1111-1111-1111-111111111111"
-		botID         = "22222222-2222-2222-2222-222222222222"
-		passthroughID = "33333333-3333-3333-3333-333333333333"
+		aliceIDStr       = "11111111-1111-1111-1111-111111111111"
+		botIDStr         = "22222222-2222-2222-2222-222222222222"
+		passthroughIDStr = "33333333-3333-3333-3333-333333333333"
 	)
+	aliceID := uuid.MustParse(aliceIDStr)
+	botID := uuid.MustParse(botIDStr)
+	passthroughID := uuid.MustParse(passthroughIDStr)
 
 	cases := []struct {
 		name  string
 		input string
-		want  string
+		want  uuid.UUID
 	}{
 		{name: "exact with at", input: "@Alice", want: aliceID},
 		{name: "exact without at", input: "Alice", want: aliceID},
 		{name: "lowercase with at", input: "@alice", want: aliceID},
 		{name: "uppercase without at", input: "ALICE", want: aliceID},
 		{name: "bot lowercase", input: "@bot_traq-cli", want: botID},
-		{name: "uuid passthrough", input: passthroughID, want: passthroughID},
+		{name: "uuid passthrough", input: passthroughIDStr, want: passthroughID},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ids, err := newClient(t).ResolveUserIDs(t.Context(), []string{tc.input})
 			assert.NoError(t, err)
-			assert.Equal(t, []string{tc.want}, ids)
+			assert.Equal(t, []uuid.UUID{tc.want}, ids)
 		})
 	}
 
 	t.Run("empty user name", func(t *testing.T) {
 		t.Parallel()
 		_, err := newClient(t).ResolveUserIDs(t.Context(), []string{"@"})
-		assert.Error(t, err)
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
 	})
 
 	t.Run("user not found", func(t *testing.T) {
 		t.Parallel()
 		_, err := newClient(t).ResolveUserIDs(t.Context(), []string{"@does-not-exist"})
-		assert.Error(t, err)
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.Usage, ec.Code)
+		}
+	})
+
+	t.Run("invalid server user id", func(t *testing.T) {
+		t.Parallel()
+		badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v3/users" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{"id":"not-a-uuid","name":"Broken"}]`))
+		}))
+		t.Cleanup(badSrv.Close)
+		svc := NewService(badSrv.URL, "test", nil, nil)
+		c, ok := svc.WithToken(&ResolvedToken{Token: &auth.Token{AccessToken: "token"}}).(*ClientImpl)
+		require.True(t, ok, "WithToken must return *ClientImpl")
+
+		_, err := c.ResolveUserIDs(t.Context(), []string{"@Broken"})
+		var ec *exit.Error
+		if assert.ErrorAs(t, err, &ec) {
+			assert.Equal(t, exit.General, ec.Code)
+		}
 	})
 
 	t.Run("real traq case-insensitive", func(t *testing.T) {

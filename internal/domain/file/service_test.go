@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -12,15 +13,14 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/akimon658/traq-cli/internal/domain/traq"
-	"github.com/akimon658/traq-cli/internal/foundation/exit"
 )
 
 func TestService_Download(t *testing.T) {
 	t.Parallel()
 
-	const fileID = "33333333-3333-3333-3333-333333333333"
+	fileID := uuid.MustParse("33333333-3333-3333-3333-333333333333")
 	content := "hello traq-cli file download\n"
-	meta := &gotraq.FileInfo{Id: fileID, Name: "report.pdf", Size: int64(len(content))}
+	meta := &gotraq.FileInfo{Id: fileID.String(), Name: "report.pdf", Size: int64(len(content))}
 
 	writeTempDownload := func(t *testing.T, content string) *os.File {
 		t.Helper()
@@ -48,17 +48,6 @@ func TestService_Download(t *testing.T) {
 		got, err := os.ReadFile(dst)
 		if assert.NoError(t, err) {
 			assert.Equal(t, content, string(got))
-		}
-	})
-
-	t.Run("invalid id", func(t *testing.T) {
-		t.Parallel()
-		mc := traq.NewMockClient(gomock.NewController(t))
-
-		_, err := NewService(mc).Download(t.Context(), DownloadOptions{FileID: "not-a-uuid"})
-		var ec *exit.Error
-		if assert.ErrorAs(t, err, &ec) {
-			assert.Equal(t, exit.Usage, ec.Code)
 		}
 	})
 

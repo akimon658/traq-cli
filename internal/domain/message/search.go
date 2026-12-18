@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/moznion/go-optional"
@@ -11,11 +12,8 @@ import (
 )
 
 const (
-	DefaultSearchLimit = 10
-	MaxSearchLimit     = 100
-	MaxSearchOffset    = 9900
-	DefaultSearchSort  = "created"
-	DefaultSearchOrder = "desc"
+	MaxSearchLimit  = 100
+	MaxSearchOffset = 9900
 )
 
 // Search はメッセージを検索する。
@@ -39,7 +37,8 @@ func (s *Service) Search(
 		HasAudio:       opts.HasAudio,
 		Limit:          int32(opts.Limit),
 		Offset:         int32(opts.Offset),
-		Sort:           apiSort(opts.Sort, opts.Order),
+		Sort:           opts.Sort,
+		Order:          opts.Order,
 	}
 	if word != "" {
 		q.Word = optional.Some(word)
@@ -54,20 +53,18 @@ func (s *Service) Search(
 	if from := CleanUserInputs(opts.From); len(from) > 0 {
 		ids, err := s.api.ResolveUserIDs(ctx, from)
 		if err != nil {
-			return SearchResult{}, exit.Usagef("invalid --from: %v", err)
+			return SearchResult{}, wrapUserResolveError("from", err)
 		}
 		q.From = optional.Some(ids)
 	}
 	if to := CleanUserInputs(opts.To); len(to) > 0 {
 		ids, err := s.api.ResolveUserIDs(ctx, to)
 		if err != nil {
-			return SearchResult{}, exit.Usagef("invalid --to: %v", err)
+			return SearchResult{}, wrapUserResolveError("to", err)
 		}
 		q.To = optional.Some(ids)
 	}
-	if opts.Citation != "" {
-		q.Citation = optional.Some(opts.Citation)
-	}
+	q.Citation = opts.Citation
 
 	result, err := s.api.SearchMessages(ctx, q)
 	if err != nil {
@@ -85,17 +82,12 @@ func (s *Service) Search(
 	}, nil
 }
 
-// apiSort は ValidateSearchOptions で検証済みの --sort / --order を traQ API の sort 文字列へ変換する。
-// traQ は "-" 接頭辞を古い順 (昇順)、なしを新しい順 (降順) として解釈する。
-func apiSort(sort, order string) string {
-	prefix := ""
-	if order == "asc" {
-		prefix = "-"
+func wrapUserResolveError(field string, err error) error {
+	var ec *exit.Error
+	if errors.As(err, &ec) && ec.Code == exit.Usage {
+		return exit.Usagef("invalid %s: %s", field, ec.Error())
 	}
-	if sort == "updated" {
-		return prefix + "updatedAt"
-	}
-	return prefix + "createdAt"
+	return err
 }
 
 // CleanUserInputs は StringSlice の空要素を取り除く。

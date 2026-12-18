@@ -2,10 +2,12 @@ package traq
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -209,15 +211,15 @@ func browserSimFunc(
 
 type browserLoginResult struct {
 	token auth.Token
-	venue string
+	venue auth.Source
 	err   error
 	sim   *simObservations
 }
 
 type browserLoginInput struct {
-	sess      *http.Cookie
-	scopeFlag string
-	submit    string
+	sess   *http.Cookie
+	scopes []auth.Scope
+	submit string
 }
 
 // driveBrowserLogin は Prepare→ブラウザ役→Wait→Finish の一連を実行する。
@@ -227,7 +229,7 @@ func driveBrowserLogin(t *testing.T, svc *Service, in browserLoginInput) browser
 	var res browserLoginResult
 	res.sim = obs
 
-	bs, err := svc.PrepareBrowserLogin(in.scopeFlag)
+	bs, err := svc.PrepareBrowserLogin(in.scopes)
 	if err != nil {
 		res.err = err
 		return res
@@ -266,29 +268,36 @@ func TestService_BrowserLogin(t *testing.T) {
 
 		ms := auth.NewMockStore(gomock.NewController(t))
 		var saved auth.Token
-		ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-			saved = tok
-			return "keychain", nil
-		}).Times(1)
+		ms.EXPECT().
+			Save(gomock.Any()).
+			DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+				saved = tok
+				return auth.SourceKeychain, nil
+			}).
+			Times(1)
 		svc := NewService(testTraqOrigin, clientID, ms, nil)
 
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
+			browserLoginInput{sess: sess, scopes: []auth.Scope{auth.ScopeRead}, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
 		assert.NoError(t, res.err)
-		assert.Equal(t, auth.MethodOAuth, saved.Method)
-		assert.Equal(t, []string{auth.ScopeRead}, saved.Scope)
+		assert.Equal(t, optional.Some(auth.MethodOAuth), saved.Method)
+		assert.Equal(t, []auth.Scope{auth.ScopeRead}, saved.Scope)
 		assert.Equal(t, "traq", saved.UserName)
 		assert.False(t, saved.UserBot)
 		assert.NotEmpty(t, saved.RefreshToken)
 		assert.False(t, saved.ExpiresAt.IsZero())
 
 		// read スコープでは書き込みが事前検査で弾かれる
-		c := svc.WithToken(&ResolvedToken{Token: &saved, Source: "keychain"})
-		_, err := c.PostMessage(t.Context(), testGeneralChannelID(t), "should be rejected")
+		c := svc.WithToken(
+			&ResolvedToken{Token: &saved, Source: auth.SourceKeychain},
+		)
+		_, err := c.PostMessage(
+			t.Context(), uuid.MustParse(testGeneralChannelID(t)), "should be rejected",
+		)
 		assert.ErrorContains(t, err, "does not have the 'write' scope")
 	})
 
@@ -299,20 +308,27 @@ func TestService_BrowserLogin(t *testing.T) {
 
 		ms := auth.NewMockStore(gomock.NewController(t))
 		var saved auth.Token
-		ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-			saved = tok
-			return "keychain", nil
-		}).Times(1)
+		ms.EXPECT().
+			Save(gomock.Any()).
+			DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+				saved = tok
+				return auth.SourceKeychain, nil
+			}).
+			Times(1)
 		svc := NewService(testTraqOrigin, clientID, ms, nil)
 
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: "read,write", submit: "approve"},
+			browserLoginInput{
+				sess:   sess,
+				scopes: []auth.Scope{auth.ScopeRead, auth.ScopeWrite},
+				submit: "approve",
+			},
 		)
 		require.NoError(t, res.sim.err)
 		assert.NoError(t, res.err)
-		assert.Equal(t, []string{auth.ScopeRead, auth.ScopeWrite}, saved.Scope)
+		assert.Equal(t, []auth.Scope{auth.ScopeRead, auth.ScopeWrite}, saved.Scope)
 	})
 
 	t.Run("denied", func(t *testing.T) {
@@ -326,7 +342,7 @@ func TestService_BrowserLogin(t *testing.T) {
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "deny"},
+			browserLoginInput{sess: sess, scopes: []auth.Scope{auth.ScopeRead}, submit: "deny"},
 		)
 		require.NoError(t, res.sim.err)
 		assert.ErrorContains(t, res.err, "authorization was denied (access_denied)")
@@ -334,6 +350,70 @@ func TestService_BrowserLogin(t *testing.T) {
 }
 
 func TestService_Refresh(t *testing.T) {
+	newServer := func(t *testing.T, body map[string]any) *httptest.Server {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, tokenPath, r.URL.Path)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(body)
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+	prevToken := func(origin string, scopes []auth.Scope) auth.Token {
+		return auth.Token{
+			Method:       optional.Some(auth.MethodOAuth),
+			AccessToken:  "old-access",
+			RefreshToken: "old-refresh",
+			Scope:        scopes,
+			Origin:       origin,
+		}
+	}
+
+	t.Run("updates scopes", func(t *testing.T) {
+		t.Parallel()
+		srv := newServer(t, map[string]any{
+			"access_token":  "new-access",
+			"refresh_token": "new-refresh",
+			"expires_in":    3600,
+			"scope":         "read write",
+		})
+		prev := prevToken(srv.URL, []auth.Scope{auth.ScopeRead})
+		svc := NewService(srv.URL, "client", nil, nil)
+		got, err := svc.Refresh(t.Context(), prev)
+		if assert.NoError(t, err) {
+			assert.Equal(t, "new-access", got.AccessToken)
+			assert.Equal(t, "new-refresh", got.RefreshToken)
+			assert.Equal(t, []auth.Scope{auth.ScopeRead, auth.ScopeWrite}, got.Scope)
+		}
+	})
+
+	t.Run("unknown scope returns error", func(t *testing.T) {
+		t.Parallel()
+		srv := newServer(t, map[string]any{
+			"access_token": "new-access",
+			"scope":        "read manage_bot",
+		})
+		prev := prevToken(srv.URL, []auth.Scope{auth.ScopeRead})
+		svc := NewService(srv.URL, "client", nil, nil)
+		got, err := svc.Refresh(t.Context(), prev)
+		assert.Equal(t, auth.Token{}, got)
+		assert.ErrorContains(t, err, "unsupported scope: manage_bot")
+	})
+
+	t.Run("empty scope keeps previous", func(t *testing.T) {
+		t.Parallel()
+		srv := newServer(t, map[string]any{
+			"access_token": "new-access",
+		})
+		prev := prevToken(srv.URL, []auth.Scope{auth.ScopeRead, auth.ScopeWrite})
+		svc := NewService(srv.URL, "client", nil, nil)
+		got, err := svc.Refresh(t.Context(), prev)
+		if assert.NoError(t, err) {
+			assert.Equal(t, []auth.Scope{auth.ScopeRead, auth.ScopeWrite}, got.Scope)
+		}
+	})
+
 	t.Run("expired token", func(t *testing.T) {
 		t.Parallel()
 		requireTraqStack(t)
@@ -342,26 +422,38 @@ func TestService_Refresh(t *testing.T) {
 		ms := auth.NewMockStore(gomock.NewController(t))
 		var loggedIn, refreshed auth.Token
 		gomock.InOrder(
-			ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-				loggedIn = tok
-				return "keychain", nil
-			}).Times(1),
-			ms.EXPECT().Load().DoAndReturn(func() (auth.Token, string, bool, error) {
-				expired := loggedIn
-				expired.ExpiresAt = time.Now().Add(-time.Minute)
-				return expired, "keychain", true, nil
-			}).Times(1),
-			ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-				refreshed = tok
-				return "keychain", nil
-			}).Times(1),
+			ms.EXPECT().
+				Save(gomock.Any()).
+				DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+					loggedIn = tok
+					return auth.SourceKeychain, nil
+				}).
+				Times(1),
+			ms.EXPECT().
+				Load().
+				DoAndReturn(func() (optional.Option[auth.StoredToken], error) {
+					expired := loggedIn
+					expired.ExpiresAt = time.Now().Add(-time.Minute)
+					return optional.Some(auth.StoredToken{
+						Token:  expired,
+						Source: auth.SourceKeychain,
+					}), nil
+				}).
+				Times(1),
+			ms.EXPECT().
+				Save(gomock.Any()).
+				DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+					refreshed = tok
+					return auth.SourceKeychain, nil
+				}).
+				Times(1),
 		)
 		svc := NewService(testTraqOrigin, clientID, ms, nil)
 
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
+			browserLoginInput{sess: sess, scopes: []auth.Scope{auth.ScopeRead}, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
 		assert.NoError(t, res.err)
@@ -382,16 +474,19 @@ func TestService_Refresh(t *testing.T) {
 
 		ms := auth.NewMockStore(gomock.NewController(t))
 		var loggedIn auth.Token
-		ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-			loggedIn = tok
-			return "keychain", nil
-		}).Times(1)
+		ms.EXPECT().
+			Save(gomock.Any()).
+			DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+				loggedIn = tok
+				return auth.SourceKeychain, nil
+			}).
+			Times(1)
 		svc := NewService(testTraqOrigin, clientID, ms, nil)
 
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
+			browserLoginInput{sess: sess, scopes: []auth.Scope{auth.ScopeRead}, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
 		assert.NoError(t, res.err)
@@ -399,9 +494,11 @@ func TestService_Refresh(t *testing.T) {
 		// アクセストークンだけを壊すと GetMe の 401 リトライで refresh される
 		broken := loggedIn
 		broken.AccessToken = "corrupted-" + loggedIn.AccessToken
-		c := svc.WithToken(&ResolvedToken{Token: &broken, Source: "keychain"})
+		c := svc.WithToken(
+			&ResolvedToken{Token: &broken, Source: auth.SourceKeychain},
+		)
 		// Save が2回目として呼ばれる
-		ms.EXPECT().Save(gomock.Any()).Return("keychain", nil).Times(1)
+		ms.EXPECT().Save(gomock.Any()).Return(auth.SourceKeychain, nil).Times(1)
 		me, err := c.GetMe(t.Context())
 		if assert.NoError(t, err) && assert.NotNil(t, me) {
 			assert.Equal(t, "traq", me.Name)
@@ -455,25 +552,28 @@ func TestService_ManualLogin(t *testing.T) {
 				return "/tmp/login-session.json", nil
 			}).Times(1),
 			mp.EXPECT().Load(gomock.Any()).DoAndReturn(
-				func(time.Time) (auth.ManualSession, bool, error) {
-					return pending, true, nil
+				func(time.Time) (optional.Option[auth.ManualSession], error) {
+					return optional.Some(pending), nil
 				},
 			).Times(1),
-			ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-				saved = tok
-				return "keychain", nil
-			}).Times(1),
+			ms.EXPECT().
+				Save(gomock.Any()).
+				DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+					saved = tok
+					return auth.SourceKeychain, nil
+				}).
+				Times(1),
 			mp.EXPECT().Delete().Return(true, nil).Times(1),
 		)
 
 		svc := NewService(testTraqOrigin, clientID, ms, mp)
-		authorizeURL, err := svc.StartManualLogin(auth.ScopeRead)
+		authorizeURL, err := svc.StartManualLogin([]auth.Scope{auth.ScopeRead})
 		if assert.NoError(t, err) {
 			decision := manualDecision(t, sess, "approve", authorizeURL)
 			got, venue, err := svc.CompleteManualLogin(t.Context(), decision)
 			assert.NoError(t, err)
-			assert.Equal(t, "keychain", venue)
-			assert.Equal(t, auth.MethodOAuth, got.Method)
+			assert.Equal(t, auth.SourceKeychain, venue)
+			assert.Equal(t, optional.Some(auth.MethodOAuth), got.Method)
 			assert.Equal(t, saved, got)
 		}
 	})
@@ -491,7 +591,7 @@ func TestService_ManualLogin(t *testing.T) {
 		)
 
 		svc := NewService(testTraqOrigin, clientID, ms, mp)
-		authorizeURL, err := svc.StartManualLogin(auth.ScopeRead)
+		authorizeURL, err := svc.StartManualLogin([]auth.Scope{auth.ScopeRead})
 		if assert.NoError(t, err) {
 			decision := manualDecision(t, sess, "deny", authorizeURL)
 			// Load 前に deny が parse されるためセッションは読まれない
@@ -511,13 +611,22 @@ func TestService_LogoutOAuth(t *testing.T) {
 		ms := auth.NewMockStore(gomock.NewController(t))
 		var saved auth.Token
 		gomock.InOrder(
-			ms.EXPECT().Save(gomock.Any()).DoAndReturn(func(tok auth.Token) (string, error) {
-				saved = tok
-				return "keychain", nil
-			}).Times(1),
-			ms.EXPECT().Load().DoAndReturn(func() (auth.Token, string, bool, error) {
-				return saved, "keychain", true, nil
-			}).Times(1),
+			ms.EXPECT().
+				Save(gomock.Any()).
+				DoAndReturn(func(tok auth.Token) (auth.Source, error) {
+					saved = tok
+					return auth.SourceKeychain, nil
+				}).
+				Times(1),
+			ms.EXPECT().
+				Load().
+				DoAndReturn(func() (optional.Option[auth.StoredToken], error) {
+					return optional.Some(auth.StoredToken{
+						Token:  saved,
+						Source: auth.SourceKeychain,
+					}), nil
+				}).
+				Times(1),
 			ms.EXPECT().Delete().Return(true, nil).Times(1),
 		)
 		svc := NewService(testTraqOrigin, clientID, ms, nil)
@@ -525,7 +634,7 @@ func TestService_LogoutOAuth(t *testing.T) {
 		res := driveBrowserLogin(
 			t,
 			svc,
-			browserLoginInput{sess: sess, scopeFlag: auth.ScopeRead, submit: "approve"},
+			browserLoginInput{sess: sess, scopes: []auth.Scope{auth.ScopeRead}, submit: "approve"},
 		)
 		require.NoError(t, res.sim.err)
 		assert.NoError(t, res.err)

@@ -40,7 +40,7 @@ func (s *Service) List(
 			return ListResult{}, err
 		}
 		for _, u := range list {
-			if u.ChannelId != channelID {
+			if u.ChannelId != channelID.String() {
 				continue
 			}
 			if u.Since.IsZero() {
@@ -81,7 +81,7 @@ func (s *Service) List(
 	if opts.ShowUnread && !opts.UnreadOnly {
 		if list, uerr := s.api.GetMyUnreadChannels(ctx); uerr == nil {
 			for i := range list {
-				if list[i].ChannelId == channelID {
+				if list[i].ChannelId == channelID.String() {
 					unread = optional.Some(list[i])
 					break
 				}
