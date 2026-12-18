@@ -27,7 +27,7 @@ func TestUUIDFlag(t *testing.T) {
 	}
 	assert.Equal(t, want.String(), f.String())
 
-	assert.Error(t, f.Set("not-a-uuid"))
+	assert.EqualError(t, f.Set("not-a-uuid"), "invalid uuid")
 	assert.Equal(t, want.String(), f.String())
 
 	assert.NoError(t, f.Set(""))

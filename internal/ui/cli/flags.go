@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 	"uuid"
@@ -33,7 +32,7 @@ func (f *uuidFlag) Set(value string) error {
 	}
 	id, err := uuid.Parse(value)
 	if err != nil {
-		return fmt.Errorf("invalid UUID: %w", err)
+		return err
 	}
 	f.opt = optional.Some(id)
 	return nil

@@ -430,7 +430,7 @@ func (r *MessageRenderer) formatQuote(
 	}
 	id, err := uuid.Parse(quoteID)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "warning: failed to parse quoted message id:", err)
+		fmt.Fprintln(os.Stderr, "warning: failed to parse quoted message id:"+quoteID+":", err)
 		return fallback, nil
 	}
 	qm, err := r.client.GetMessage(ctx, id)
@@ -476,7 +476,7 @@ func (r *MessageRenderer) formatFile(ctx context.Context, id string) string {
 	}
 	fileID, err := uuid.Parse(id)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "warning: failed to parse file id:", err)
+		fmt.Fprintln(os.Stderr, "warning: failed to parse file id:"+id+":", err)
 		return fallback
 	}
 	fi, err := r.client.GetFileMeta(ctx, fileID)
