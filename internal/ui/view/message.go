@@ -55,29 +55,10 @@ func (r *MessageRenderer) Close(ctx context.Context) error {
 	return r.parser.Close(ctx)
 }
 
-// MessageList はメッセージ表示に必要な情報をまとめた DTO。
-// list / search で共有する。ListViewParams.Build() 等経由での構築を推奨する。
-type MessageList struct {
-	Label  string
-	Limit  int
-	Offset int
-	Order  itraq.Order
-	Msgs   []traq.Message
-	Unread optional.Option[traq.UnreadChannel]
-	// UnreadOnly が true なら未読メッセージのみを表示するモード。
-	// Unread が None のときは未読0件として出力する。
-	UnreadOnly bool
-	// TotalHits が Some なら検索結果として表示する。
-	TotalHits optional.Option[int64]
-	Sort      itraq.SearchSort
-}
-
 // ListViewParams は list / unread-only 表示用の入力。
 type ListViewParams struct {
 	Label      string
 	Limit      int
-	Offset     int
-	Order      itraq.Order
 	Msgs       []traq.Message
 	Unread     optional.Option[traq.UnreadChannel]
 	UnreadOnly bool
@@ -105,32 +86,15 @@ type GetViewParams struct {
 	Msg   traq.Message
 }
 
-// Build は ListViewParams から MessageList を作る。
-func (p ListViewParams) Build() MessageList {
-	return MessageList{
-		Label: p.Label, Limit: p.Limit, Offset: p.Offset, Order: p.Order,
-		Msgs: p.Msgs, Unread: p.Unread, UnreadOnly: p.UnreadOnly,
-	}
-}
-
-// Build は SearchViewParams から MessageList を作る。
-func (p SearchViewParams) Build() MessageList {
-	return MessageList{
-		Label: p.Label, Limit: p.Limit, Offset: p.Offset, Sort: p.Sort, Order: p.Order,
-		TotalHits: optional.Some(p.TotalHits),
-		Msgs:      p.Msgs,
-	}
-}
-
 // WriteMessageList はメッセージ一覧を可読性の高いテキストで出力する。
-// 取得順 (order) に関わらず、表示は常に時系列 (古い順) に並べる。
+// 取得方向に関わらず、表示は常に時系列 (古い順) に並べる。
 func (r *MessageRenderer) WriteMessageList(
 	ctx context.Context,
 	w io.Writer,
-	ml MessageList,
+	params ListViewParams,
 ) error {
-	msgs := make([]traq.Message, len(ml.Msgs))
-	copy(msgs, ml.Msgs)
+	msgs := make([]traq.Message, len(params.Msgs))
+	copy(msgs, params.Msgs)
 	sort.SliceStable(msgs, func(i, j int) bool {
 		if !msgs[i].CreatedAt.Equal(msgs[j].CreatedAt) {
 			return msgs[i].CreatedAt.Before(msgs[j].CreatedAt)
@@ -138,34 +102,27 @@ func (r *MessageRenderer) WriteMessageList(
 		return msgs[i].Id < msgs[j].Id
 	})
 
-	if total, err := ml.TotalHits.Take(); err == nil {
-		if _, err := fmt.Fprintf(
-			w, "%s (全%d件中 %d件 limit=%d offset=%d sort=%s order=%s)\n\n",
-			ml.Label, total, len(msgs), ml.Limit, ml.Offset, ml.Sort, ml.Order,
-		); err != nil {
-			return err
-		}
-	} else if ml.UnreadOnly {
-		if unread, uerr := ml.Unread.Take(); uerr == nil {
+	if params.UnreadOnly {
+		if unread, uerr := params.Unread.Take(); uerr == nil {
 			if _, err := fmt.Fprintf(
-				w, "%s (未読%d件中 %d件 limit=%d offset=%d order=%s)\n\n",
-				ml.Label, unread.Count, len(msgs), ml.Limit, ml.Offset, ml.Order,
+				w, "%s (未読%d件中 %d件 limit=%d)\n\n",
+				params.Label, unread.Count, len(msgs), params.Limit,
 			); err != nil {
 				return err
 			}
-		} else if _, err := fmt.Fprintf(w, "%s (未読0件)\n\n", ml.Label); err != nil {
+		} else if _, err := fmt.Fprintf(w, "%s (未読0件)\n\n", params.Label); err != nil {
 			return err
 		}
 	} else if _, err := fmt.Fprintf(
-		w, "%s (%d件 limit=%d offset=%d order=%s)\n\n",
-		ml.Label, len(msgs), ml.Limit, ml.Offset, ml.Order,
+		w, "%s (%d件 limit=%d)\n\n",
+		params.Label, len(msgs), params.Limit,
 	); err != nil {
 		return err
 	}
 
-	unread, uerr := ml.Unread.Take()
+	unread, uerr := params.Unread.Take()
 	divider := ""
-	if uerr == nil && !ml.UnreadOnly {
+	if uerr == nil && !params.UnreadOnly {
 		divider = UnreadDivider(unread)
 	}
 	dividerAt := -1
@@ -195,6 +152,36 @@ func (r *MessageRenderer) WriteMessageList(
 			[]string{fmt.Sprintf("# 未読 %d 件 (このページに未読の先頭は含まれない)", unread.Count)},
 			blocks...,
 		)
+	}
+	if len(blocks) > 0 {
+		if _, err := fmt.Fprintln(w, strings.Join(blocks, "\n\n")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WriteSearchResult は検索結果を API から返却された順序のまま出力する。
+func (r *MessageRenderer) WriteSearchResult(
+	ctx context.Context,
+	w io.Writer,
+	params SearchViewParams,
+) error {
+	if _, err := fmt.Fprintf(
+		w, "%s (全%d件中 %d件 limit=%d offset=%d sort=%s order=%s)\n\n",
+		params.Label, params.TotalHits, len(params.Msgs), params.Limit,
+		params.Offset, params.Sort, params.Order,
+	); err != nil {
+		return err
+	}
+
+	var blocks []string
+	for _, msg := range params.Msgs {
+		block, err := r.formatMessage(ctx, msg)
+		if err != nil {
+			return err
+		}
+		blocks = append(blocks, block)
 	}
 	if len(blocks) > 0 {
 		if _, err := fmt.Fprintln(w, strings.Join(blocks, "\n\n")); err != nil {

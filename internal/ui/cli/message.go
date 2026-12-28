@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/akimon658/traq-cli/internal/domain/message"
-	"github.com/akimon658/traq-cli/internal/domain/traq"
 	"github.com/akimon658/traq-cli/internal/foundation/config"
 	"github.com/akimon658/traq-cli/internal/foundation/exit"
 	"github.com/akimon658/traq-cli/internal/ui/view"
@@ -125,11 +124,9 @@ func newMessageListCmd(
 ) *cobra.Command {
 	var (
 		limit      int
-		offset     int
 		since      timeFlag
 		until      timeFlag
 		inclusive  bool
-		order      traq.Order
 		showUnread bool
 		unreadOnly bool
 	)
@@ -143,14 +140,17 @@ func newMessageListCmd(
 日付のみ (YYYY-MM-DD) で指定できます。タイムゾーン省略時はローカルタイムゾーン、
 日付のみの場合はその日の 00:00:00 として解釈されます。
 
-メッセージは常に古い順 (時系列) に表示されますが、取得順は --order で指定できます。
-既定は --order desc (新しい順) のため、初期状態では最新の --limit 件を取得して表示します。
-さらに古いメッセージは --offset を進めてください (offset は取得順が基準です)。
-例: 最新10件の次に古い10件は --offset 10
+メッセージは常に古い順 (時系列) に表示されます。
+取得方向は範囲指定から自動で決まります。範囲未指定または --until のみの場合は最新 (または --until)
+から古い方向へ --limit 件、--since 指定時 (--until と併用した場合も含む) または --unread-only
+指定時は範囲の先頭から新しい方向へ --limit 件を取得します。
 
---unread-only を指定すると未読メッセージのみを表示します。
-取得範囲は未読の最古日時以降に限定され、--since と併用した場合は新しい方が採用されます。
-未読の境界メッセージを必ず表示に含めるため、範囲の端は常に含まれます (--inclusive は無視されます)。
+ページ送りは、表示された先頭メッセージの時刻を --until に、末尾メッセージの時刻を --since に
+指定します (--inclusive は既定 false のため、通常は境界時刻のメッセージ自体は含まれません)。
+
+--unread-only を指定すると未読メッセージのみを表示します。取得範囲は未読の最古日時以降に限定され、
+未読の先頭から --limit 件を取得します (--since 併用時は新しい方を採用します)。
+未読の境界メッセージを含めるため、--inclusive は無視されます。
 未読が無いときは「未読0件」とだけ表示して終了します。
 bot トークンでは未読が生成されないため、常に未読0件になります。`,
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -164,11 +164,9 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 			flags.apply(cmd, e)
 			opts := message.ListOptions{
 				Limit:      limit,
-				Offset:     offset,
 				Since:      since.opt,
 				Until:      until.opt,
 				Inclusive:  inclusive,
-				Order:      order,
 				ShowUnread: showUnread,
 				UnreadOnly: unreadOnly,
 			}
@@ -193,23 +191,19 @@ bot トークンでは未読が生成されないため、常に未読0件にな
 				cmd.Context(), cmd.OutOrStdout(), view.ListViewParams{
 					Label:      res.Label,
 					Limit:      res.Limit,
-					Offset:     res.Offset,
-					Order:      res.Order,
 					Msgs:       res.Msgs,
 					Unread:     res.Unread,
 					UnreadOnly: res.UnreadOnly,
-				}.Build(),
+				},
 			)
 		},
 	}
 	listCmd.Flags().IntVar(&limit, "limit", defaultListLimit, "取得する件数")
-	listCmd.Flags().IntVar(&offset, "offset", 0, "取得順で読み飛ばす件数")
 	listCmd.Flags().
 		Var(&since, "since", "取得する時間範囲の開始 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	listCmd.Flags().
 		Var(&until, "until", "取得する時間範囲の終了 (RFC3339 / YYYY-MM-DD[T ]HH:MM[:SS] / YYYY-MM-DD)")
 	listCmd.Flags().BoolVar(&inclusive, "inclusive", false, "時間範囲の端を含めるかどうか")
-	listCmd.Flags().TextVar(&order, "order", traq.OrderDesc, "取得する順序 (`asc|desc`)")
 	listCmd.Flags().BoolVar(&showUnread, "show-unread", true, "「ここから未読」の位置を表示する")
 	listCmd.Flags().BoolVar(
 		&unreadOnly,

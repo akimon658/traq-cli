@@ -83,16 +83,17 @@ traq message list <チャンネル> [flags]
 | フラグ | 既定 | 説明 |
 |---|---|---|
 | `--limit <n>` | 10 | 取得件数 |
-| `--offset <n>` | 0 | 取得順で読み飛ばす件数 |
 | `--since <日時>` | - | 取得範囲の開始日時 |
 | `--until <日時>` | - | 取得範囲の終了日時 |
 | `--inclusive` | false | 時間範囲の端を含める |
-| `--order asc\|desc` | desc | 取得順 |
 | `--show-unread` | true | 「ここから未読」区切りを表示する |
 | `--unread-only` | false | 未読メッセージだけを表示する |
 
-- 取得順は `--order` で決まり、表示は常に古い順になる。既定の `--order desc` では最新の `--limit` 件を取得して古い順に表示する。`--offset` は取得順を基準に読み飛ばす。
-- `--unread-only` は未読の最古日時以降に範囲を限定し、境界メッセージを含める (`--since` と併用時は新しい方を採用)。未読が無い場合は「未読0件」の 1 行のみ。bot トークンでは常に未読 0 件。
+- 表示は常に古い順 (時系列) になる。取得方向は `--since` / `--until` / `--unread-only` から自動で決まる。
+  - 範囲未指定または `--until` のみ: 最新 (または `--until`) から古い方向へ `--limit` 件を取得する。
+  - `--since` 指定時 (`--until` と併用時も含む) または `--unread-only` 指定時: 範囲の先頭から新しい方向へ `--limit` 件を取得する。
+- ページ送りは、表示された先頭メッセージの時刻を `--until` に、末尾メッセージの時刻を `--since` に指定する (`--inclusive` は既定 false のため、通常は境界時刻のメッセージ自体は含まれない)。
+- `--unread-only` は未読の最古日時以降に範囲を限定し、未読の先頭から `--limit` 件を取得する (`--since` と併用時は新しい方を採用、境界を含むため `--inclusive` は無視)。未読が無い場合は「未読0件」の 1 行のみ。bot トークンでは常に未読 0 件。
 - 未読がある場合、既読との境目に `----- ここから未読 (N件) [mentionあり] -----` のような区切りが入る。
 
 ### search
@@ -117,12 +118,12 @@ traq message search [word] [flags]
 | `--has-image` / `--has-video` / `--has-audio` | - | 添付種別で絞る |
 | `--limit <n>` | 10 | 取得件数 (1–100) |
 | `--offset <n>` | 0 | 読み飛ばす件数 (0–9900) |
-| `--sort <key>` | `created` | 取得の基準 (`created` / `updated`) |
-| `--order asc\|desc` | `desc` | 取得順 (`asc` は古い順、`desc` は新しい順) |
+| `--sort <key>` | `created` | 並び替えの基準 (`created` / `updated`) |
+| `--order asc\|desc` | `desc` | 表示順 (`asc` は古い順、`desc` は新しい順) |
 
 - 真偽値フィルタは指定したときだけ有効 (`--bot=false` で偽のみに絞る)。
 - 検索結果は総ヒット数つきで表示される。
-- 取得順は `--sort` (created / updated) と `--order` (asc / desc) で決まり、表示は常に古い順になる。既定は `--sort created --order desc` (新しい順)。
+- `--sort` (`created` / `updated`) と `--order` (`asc` / `desc`) で指定した順序のまま表示する。既定は `--sort created --order desc` (新しい順)。
 
 ## file
 

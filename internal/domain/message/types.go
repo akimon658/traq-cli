@@ -13,11 +13,9 @@ import (
 // ListOptions は message list の入力。
 type ListOptions struct {
 	Limit      int
-	Offset     int
 	Since      optional.Option[time.Time]
 	Until      optional.Option[time.Time]
 	Inclusive  bool
-	Order      traq.Order
 	ShowUnread bool
 	UnreadOnly bool
 }
@@ -46,8 +44,6 @@ type SearchOptions struct {
 type ListResult struct {
 	Label  string
 	Limit  int
-	Offset int
-	Order  traq.Order
 	Msgs   []gotraq.Message
 	Unread optional.Option[gotraq.UnreadChannel]
 	// UnreadOnly が true なら未読メッセージのみを表示するモード。

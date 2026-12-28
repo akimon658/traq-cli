@@ -10,12 +10,6 @@ func ValidateListOptions(opts ListOptions) error {
 	if opts.Limit < 1 {
 		return exit.Usagef("limit must be at least 1")
 	}
-	if opts.Offset < 0 {
-		return exit.Usagef("offset must not be negative")
-	}
-	if !opts.Order.Valid() {
-		return exit.Usagef(`order must be "asc" or "desc"`)
-	}
 	return nil
 }
 

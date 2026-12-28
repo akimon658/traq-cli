@@ -14,15 +14,13 @@ func TestValidateListOptions(t *testing.T) {
 
 	t.Run("valid", func(t *testing.T) {
 		t.Parallel()
-		assert.NoError(t, ValidateListOptions(ListOptions{Limit: 10, Offset: 0}))
+		assert.NoError(t, ValidateListOptions(ListOptions{Limit: 10}))
 	})
 
 	t.Run("invalid", func(t *testing.T) {
 		t.Parallel()
 		cases := map[string]ListOptions{
-			"limit":  {Limit: 0},
-			"offset": {Limit: 10, Offset: -1},
-			"order":  {Limit: 10, Order: traq.Order(99)},
+			"limit": {Limit: 0},
 		}
 		for name, opts := range cases {
 			t.Run(name, func(t *testing.T) {
