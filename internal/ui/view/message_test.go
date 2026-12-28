@@ -137,13 +137,13 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: msgs,
 		}))
 
 		want := strings.Join([]string{
-			"#general (2件 limit=10 offset=0 order=desc)",
+			"#general (2件 limit=10)",
 			"",
 			"2026-10-17T10:00:00Z @alice (Alice Smith) id:m1",
 			"  older",
@@ -154,6 +154,31 @@ func TestWriteMessageList(t *testing.T) {
 			"",
 		}, "\n")
 		assert.Equal(t, want, buf.String())
+	})
+	t.Run("same timestamp sorted by id", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := itraq.NewMockClient(gomock.NewController(t))
+		stubUsers(mc, map[string]traq.User{
+			"u1": {Id: "u1", Name: "alice", DisplayName: "alice"},
+		})
+		stubStamps(mc, map[string]string{})
+		stubSelf(mc, "", nil)
+		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
+		var buf bytes.Buffer
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
+			Msgs: []traq.Message{
+				{Id: "m2", UserId: "u1", Content: "two", CreatedAt: base, UpdatedAt: base},
+				{Id: "m1", UserId: "u1", Content: "one", CreatedAt: base, UpdatedAt: base},
+			},
+		}))
+		out := buf.String()
+		i1 := strings.Index(out, "id:m1")
+		i2 := strings.Index(out, "id:m2")
+		if assert.NotEqual(t, -1, i1) && assert.NotEqual(t, -1, i2) {
+			assert.Less(t, i1, i2, "same timestamp should be sorted by id ascending")
+		}
 	})
 	t.Run("trailing blank lines trimmed", func(t *testing.T) {
 		t.Parallel()
@@ -167,14 +192,14 @@ func TestWriteMessageList(t *testing.T) {
 		mp := parsedParser(t, text.Parsed{Body: "hello\n\n"}, text.Parsed{})
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
 		}))
 		want := strings.Join([]string{
-			"#general (1件 limit=10 offset=0 order=desc)",
+			"#general (1件 limit=10)",
 			"",
 			"2026-10-17T10:00:00Z @alice id:m1",
 			"  hello",
@@ -202,13 +227,13 @@ func TestWriteMessageList(t *testing.T) {
 		}}
 
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: msgs,
 		}))
 
 		want := strings.Join([]string{
-			"#general (1件 limit=10 offset=0 order=desc)",
+			"#general (1件 limit=10)",
 			"",
 			"2026-10-17T10:00:00Z @alice id:m1",
 			"  hello",
@@ -239,10 +264,9 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
 			Label: "#general",
 			Limit: 10,
-			Order: itraq.OrderDesc,
 			Msgs:  msgs,
 			Unread: optional.Some(traq.UnreadChannel{
 				ChannelId:       "c1",
@@ -271,10 +295,9 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
 			Label: "#general",
 			Limit: 10,
-			Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -304,10 +327,9 @@ func TestWriteMessageList(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
 			Label: "#general",
 			Limit: 10,
-			Order: itraq.OrderDesc,
 			Msgs:  msgs,
 			Unread: optional.Some(traq.UnreadChannel{
 				ChannelId:       "c1",
@@ -319,7 +341,7 @@ func TestWriteMessageList(t *testing.T) {
 		}))
 
 		out := buf.String()
-		assert.Contains(t, out, "#general (未読7件中 2件 limit=10 offset=0 order=desc)")
+		assert.Contains(t, out, "#general (未読7件中 2件 limit=10)")
 		assert.NotContains(t, out, "ここから未読", "the divider should be suppressed in unread-only mode")
 		assert.NotContains(t, out, "このページに未読の先頭は含まれない")
 		i1 := strings.Index(out, "id:m1")
@@ -339,10 +361,9 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
 			Label: "#general",
 			Limit: 2,
-			Order: itraq.OrderDesc,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -353,17 +374,16 @@ func TestWriteMessageList(t *testing.T) {
 			}),
 			UnreadOnly: true,
 		}))
-		assert.Contains(t, buf.String(), "#general (未読5件中 1件 limit=2 offset=0 order=desc)")
+		assert.Contains(t, buf.String(), "#general (未読5件中 1件 limit=2)")
 	})
 	t.Run("unread only no unread", func(t *testing.T) {
 		t.Parallel()
 		mc := itraq.NewMockClient(gomock.NewController(t))
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
 			Label:      "#general",
 			Limit:      10,
-			Order:      itraq.OrderDesc,
 			Msgs:       nil,
 			UnreadOnly: true,
 		}))
@@ -378,8 +398,8 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
 		var buf bytes.Buffer
-		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		err := r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{Id: "m1", UserId: "missing", CreatedAt: base, UpdatedAt: base}},
 		})
 		assert.NoError(t, err)
@@ -401,8 +421,8 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, jst, passthroughParser(t))
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hi", CreatedAt: base, UpdatedAt: base},
 			},
@@ -431,8 +451,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -461,8 +481,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -493,8 +513,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -522,8 +542,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -550,8 +570,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u1", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -560,31 +580,6 @@ func TestWriteMessageList(t *testing.T) {
 		out := buf.String()
 		assert.Contains(t, out, "添付ファイル")
 		assert.Contains(t, out, "  report.pdf (application/pdf, 12345 bytes, id:"+testFileID1+")")
-	})
-	t.Run("search header", func(t *testing.T) {
-		t.Parallel()
-		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
-		total := int64(42)
-		mc := itraq.NewMockClient(gomock.NewController(t))
-		stubUsers(mc, map[string]traq.User{"u1": {Id: "u1", Name: "alice", DisplayName: "alice"}})
-		stubStamps(mc, map[string]string{})
-		stubSelf(mc, "", nil)
-		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
-		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "search \"foo\"", Limit: 10, Offset: 0,
-			Sort: itraq.SortCreated, Order: itraq.OrderDesc,
-			Msgs: []traq.Message{
-				{Id: "m1", UserId: "u1", Content: "hello foo", CreatedAt: base, UpdatedAt: base},
-			},
-			TotalHits: optional.Some(total),
-		}))
-		out := buf.String()
-		assert.Contains(
-			t, out,
-			"search \"foo\" (全42件中 1件 limit=10 offset=0 sort=created order=desc)",
-		)
-		assert.Contains(t, out, "hello foo")
 	})
 	t.Run("self mention", func(t *testing.T) {
 		t.Parallel()
@@ -606,8 +601,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -631,8 +626,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -663,8 +658,8 @@ func TestWriteMessageList(t *testing.T) {
 		)
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Offset: 0, Order: itraq.OrderDesc,
+		assert.NoError(t, r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{{
 				Id: "m1", UserId: "u2", Content: "raw content",
 				CreatedAt: base, UpdatedAt: base,
@@ -692,8 +687,8 @@ func TestWriteMessageList(t *testing.T) {
 			Return(text.Parsed{}, errors.New("parse failed")).AnyTimes()
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		err := r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -724,8 +719,8 @@ func TestWriteMessageList(t *testing.T) {
 			Return(text.Parsed{}, errors.New("quote parse failed")).AnyTimes()
 		r := newTestRenderer(mc, time.UTC, mp)
 		var buf bytes.Buffer
-		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		err := r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
@@ -741,13 +736,95 @@ func TestWriteMessageList(t *testing.T) {
 		stubSelf(mc, "", nil)
 		r := newTestRenderer(mc, time.UTC, nil)
 		var buf bytes.Buffer
-		err := r.WriteMessageList(t.Context(), &buf, MessageList{
-			Label: "#general", Limit: 10, Order: itraq.OrderDesc,
+		err := r.WriteMessageList(t.Context(), &buf, ListViewParams{
+			Label: "#general", Limit: 10,
 			Msgs: []traq.Message{
 				{Id: "m1", UserId: "u1", Content: "hello", CreatedAt: base, UpdatedAt: base},
 			},
 		})
 		assert.Error(t, err)
+	})
+}
+
+func TestWriteSearchResult(t *testing.T) {
+	t.Parallel()
+
+	t.Run("header and preserves api order", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := itraq.NewMockClient(gomock.NewController(t))
+		stubUsers(mc, map[string]traq.User{
+			"u1": {Id: "u1", Name: "alice", DisplayName: "alice"},
+		})
+		stubStamps(mc, map[string]string{})
+		stubSelf(mc, "", nil)
+		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
+		var buf bytes.Buffer
+		assert.NoError(t, r.WriteSearchResult(t.Context(), &buf, SearchViewParams{
+			Label: "search \"foo\"", Limit: 10, Offset: 0,
+			Sort: itraq.SortCreated, Order: itraq.OrderDesc, TotalHits: 42,
+			Msgs: []traq.Message{
+				{
+					Id: "m2", UserId: "u1", Content: "newer foo",
+					CreatedAt: base.Add(time.Minute), UpdatedAt: base.Add(time.Minute),
+				},
+				{
+					Id: "m1", UserId: "u1", Content: "older foo",
+					CreatedAt: base, UpdatedAt: base,
+				},
+			},
+		}))
+		out := buf.String()
+		assert.Contains(
+			t, out,
+			"search \"foo\" (全42件中 2件 limit=10 offset=0 sort=created order=desc)",
+		)
+		i2 := strings.Index(out, "id:m2")
+		i1 := strings.Index(out, "id:m1")
+		if assert.NotEqual(t, -1, i2) && assert.NotEqual(t, -1, i1) {
+			assert.Less(t, i2, i1, "search result must preserve API order")
+		}
+	})
+
+	t.Run("preserves updated sort order", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := itraq.NewMockClient(gomock.NewController(t))
+		stubUsers(mc, map[string]traq.User{
+			"u1": {Id: "u1", Name: "alice", DisplayName: "alice"},
+		})
+		stubStamps(mc, map[string]string{})
+		stubSelf(mc, "", nil)
+		r := newTestRenderer(mc, time.UTC, passthroughParser(t))
+		var buf bytes.Buffer
+		assert.NoError(t, r.WriteSearchResult(t.Context(), &buf, SearchViewParams{
+			Label: "search \"foo\"", Limit: 10, Offset: 0,
+			Sort: itraq.SortUpdated, Order: itraq.OrderDesc, TotalHits: 3,
+			Msgs: []traq.Message{
+				{
+					Id: "m-updated", UserId: "u1", Content: "updated foo",
+					CreatedAt: base.Add(time.Minute), UpdatedAt: base.Add(time.Hour),
+				},
+				{
+					Id: "m-newest", UserId: "u1", Content: "newest foo",
+					CreatedAt: base.Add(2 * time.Minute), UpdatedAt: base.Add(2 * time.Minute),
+				},
+				{
+					Id: "m-oldest", UserId: "u1", Content: "oldest foo",
+					CreatedAt: base, UpdatedAt: base,
+				},
+			},
+		}))
+		out := buf.String()
+		iUpdated := strings.Index(out, "id:m-updated")
+		iNewest := strings.Index(out, "id:m-newest")
+		iOldest := strings.Index(out, "id:m-oldest")
+		if assert.NotEqual(t, -1, iUpdated) &&
+			assert.NotEqual(t, -1, iNewest) &&
+			assert.NotEqual(t, -1, iOldest) {
+			assert.Less(t, iUpdated, iNewest, "updated sort order must be preserved")
+			assert.Less(t, iNewest, iOldest, "updated sort order must be preserved")
+		}
 	})
 }
 

@@ -47,11 +47,10 @@ func newMessageSearchCmd(
 --after / --before は RFC3339 形式のほか、タイムゾーン省略の日時 (YYYY-MM-DD[T ]HH:MM[:SS]) や日付のみ (YYYY-MM-DD) で指定できます (タイムゾーン省略時はローカルタイムゾーン、日付のみはその日の 00:00:00)。
 真偽値フィルタ (--bot 等) は指定したときのみ有効になり、--bot=false のように明示すると偽のものだけに絞ります。
 
-メッセージは常に古い順 (時系列) に表示されますが、取得順は --sort と --order で指定できます。
 --sort は created / updated のどちらを基準にするかを指定し、--order は asc (古い順) / desc (新しい順) を指定します。
-既定は --sort created --order desc (新しい順) のため、初期状態では最新の --limit 件を取得して表示します。
-さらに古いメッセージは --offset を進めてください (offset は取得順が基準です)。
-例: 最新10件の次に古い10件は --offset 10`,
+既定は --sort created --order desc (新しい順) です。
+さらに先の結果は --offset を進めてください。
+例: 最初の10件の次の10件は --offset 10`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MaximumNArgs(1)(cmd, args); err != nil {
 				return exit.UsageError(err)
@@ -100,7 +99,7 @@ func newMessageSearchCmd(
 				return err
 			}
 			defer closeRenderer(cmd, renderer)
-			return renderer.WriteMessageList(
+			return renderer.WriteSearchResult(
 				cmd.Context(), cmd.OutOrStdout(), view.SearchViewParams{
 					Label:     res.Label,
 					Limit:     res.Limit,
@@ -109,7 +108,7 @@ func newMessageSearchCmd(
 					Order:     res.Order,
 					TotalHits: res.TotalHits,
 					Msgs:      res.Msgs,
-				}.Build(),
+				},
 			)
 		},
 	}
@@ -129,8 +128,8 @@ func newMessageSearchCmd(
 	searchCmd.Flags().BoolVar(&hasAudio, "has-audio", false, "音声付き投稿に絞る")
 	searchCmd.Flags().IntVar(&limit, "limit", defaultSearchLimit, "取得する件数 (1-100)")
 	searchCmd.Flags().IntVar(&offset, "offset", 0, "読み飛ばす件数 (0-9900)")
-	searchCmd.Flags().TextVar(&sort, "sort", traq.SortCreated, "取得する基準 (`created|updated`)")
-	searchCmd.Flags().TextVar(&order, "order", traq.OrderDesc, "取得する順序 (`asc|desc`)")
+	searchCmd.Flags().TextVar(&sort, "sort", traq.SortCreated, "並び替えの基準 (`created|updated`)")
+	searchCmd.Flags().TextVar(&order, "order", traq.OrderDesc, "表示する順序 (`asc|desc`)")
 	return searchCmd
 }
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -93,12 +94,17 @@ func TestMessageList(t *testing.T) {
 
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
+		var gotQuery traq.MessageQuery
 		mc := traq.NewMockClient(gomock.NewController(t))
 		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
-		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).
-			Return([]gotraq.Message{
-				{Id: "m1", ChannelId: channelID.String(), Content: "hello"},
-			}, nil)
+		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).DoAndReturn(
+			func(_ context.Context, _ uuid.UUID, q traq.MessageQuery) ([]gotraq.Message, error) {
+				gotQuery = q
+				return []gotraq.Message{
+					{Id: "m1", ChannelId: channelID.String(), Content: "hello"},
+				}, nil
+			},
+		)
 		stubEnrichment(mc)
 
 		_, err := runCLIWithResolver(
@@ -106,27 +112,8 @@ func TestMessageList(t *testing.T) {
 			"message", "list", "#general", "--limit", "10", "--show-unread=false",
 		)
 		assert.NoError(t, err)
-	})
-
-	t.Run("explicit order", func(t *testing.T) {
-		t.Parallel()
-		var gotQuery traq.MessageQuery
-		mc := traq.NewMockClient(gomock.NewController(t))
-		mc.EXPECT().ResolveChannelID(gomock.Any(), "#general").Return(channelID, nil)
-		mc.EXPECT().GetChannelMessages(gomock.Any(), channelID, gomock.Any()).DoAndReturn(
-			func(_ context.Context, _ uuid.UUID, q traq.MessageQuery) ([]gotraq.Message, error) {
-				gotQuery = q
-				return []gotraq.Message{}, nil
-			},
-		)
-		stubEnrichment(mc)
-
-		_, err := runCLIWithResolver(
-			t, unitEnv(), stubResolve(mc, nil),
-			"message", "list", "#general", "--order", "asc", "--show-unread=false",
-		)
-		assert.NoError(t, err)
-		assert.Equal(t, traq.OrderAsc, gotQuery.Order)
+		assert.Equal(t, int32(10), gotQuery.Limit)
+		assert.Equal(t, traq.OrderDesc, gotQuery.Order)
 	})
 
 	t.Run("flexible since and until flags", func(t *testing.T) {
@@ -154,6 +141,7 @@ func TestMessageList(t *testing.T) {
 			"--show-unread=false",
 		)
 		assert.NoError(t, err)
+		assert.Equal(t, traq.OrderAsc, gotQuery.Order)
 		gotSince, err := gotQuery.Since.Take()
 		if assert.NoError(t, err) {
 			assert.True(t, wantSince.Equal(gotSince))
@@ -213,6 +201,79 @@ func TestMessageSearch(t *testing.T) {
 			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
 		)
 		assert.NoError(t, err)
+	})
+
+	t.Run("preserves api order", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).Return(
+			&gotraq.MessageSearchResult{
+				TotalHits: 2,
+				Hits: []gotraq.Message{
+					{
+						Id: "m2", Content: "newer foo",
+						CreatedAt: base.Add(time.Minute), UpdatedAt: base.Add(time.Minute),
+					},
+					{
+						Id: "m1", Content: "older foo",
+						CreatedAt: base, UpdatedAt: base,
+					},
+				},
+			}, nil,
+		)
+		stubEnrichment(mc)
+
+		out, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil), "message", "search", "foo",
+		)
+		assert.NoError(t, err)
+		i2 := strings.Index(out, "id:m2")
+		i1 := strings.Index(out, "id:m1")
+		if assert.NotEqual(t, -1, i2) && assert.NotEqual(t, -1, i1) {
+			assert.Less(t, i2, i1, "search must preserve API order (desc)")
+		}
+	})
+
+	t.Run("preserves updated sort order", func(t *testing.T) {
+		t.Parallel()
+		base := time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+		mc := traq.NewMockClient(gomock.NewController(t))
+		mc.EXPECT().SearchMessages(gomock.Any(), gomock.Any()).Return(
+			&gotraq.MessageSearchResult{
+				TotalHits: 3,
+				Hits: []gotraq.Message{
+					{
+						Id: "m-updated", Content: "updated foo",
+						CreatedAt: base.Add(time.Minute), UpdatedAt: base.Add(time.Hour),
+					},
+					{
+						Id: "m-newest", Content: "newest foo",
+						CreatedAt: base.Add(2 * time.Minute), UpdatedAt: base.Add(2 * time.Minute),
+					},
+					{
+						Id: "m-oldest", Content: "oldest foo",
+						CreatedAt: base, UpdatedAt: base,
+					},
+				},
+			}, nil,
+		)
+		stubEnrichment(mc)
+
+		out, err := runCLIWithResolver(
+			t, unitEnv(), stubResolve(mc, nil),
+			"message", "search", "foo", "--sort", "updated",
+		)
+		assert.NoError(t, err)
+		iUpdated := strings.Index(out, "id:m-updated")
+		iNewest := strings.Index(out, "id:m-newest")
+		iOldest := strings.Index(out, "id:m-oldest")
+		if assert.NotEqual(t, -1, iUpdated) &&
+			assert.NotEqual(t, -1, iNewest) &&
+			assert.NotEqual(t, -1, iOldest) {
+			assert.Less(t, iUpdated, iNewest, "search must preserve API updated order")
+			assert.Less(t, iNewest, iOldest, "search must preserve API updated order")
+		}
 	})
 
 	t.Run("default sort and order", func(t *testing.T) {

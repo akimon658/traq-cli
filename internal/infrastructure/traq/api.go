@@ -77,7 +77,6 @@ func (s *Service) rawGetChannelMessages(
 ) ([]gotraq.Message, *http.Response, error) {
 	req := s.api.MessageAPI.GetMessages(ctx, channelID.String()).
 		Limit(q.Limit).
-		Offset(q.Offset).
 		Inclusive(q.Inclusive).
 		Order(q.Order.String())
 	q.Since.IfSome(func(v time.Time) {

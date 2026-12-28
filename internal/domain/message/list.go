@@ -59,17 +59,21 @@ func (s *Service) List(
 		}
 	}
 
+	order := traq.OrderDesc
+	if effectiveSince.IsSome() {
+		order = traq.OrderAsc
+	}
+
 	var msgs []gotraq.Message
 	// 未読が無い場合 (--unread-only の未読0件) はメッセージを取得せず表示のみ行う。
 	if !opts.UnreadOnly || unread.IsSome() {
 		var err error
 		msgs, err = s.api.GetChannelMessages(ctx, channelID, traq.MessageQuery{
 			Limit:     int32(opts.Limit),
-			Offset:    int32(opts.Offset),
 			Since:     effectiveSince,
 			Until:     opts.Until,
 			Inclusive: effectiveInclusive,
-			Order:     opts.Order,
+			Order:     order,
 		})
 		if err != nil {
 			return ListResult{}, err
@@ -92,8 +96,6 @@ func (s *Service) List(
 	return ListResult{
 		Label:      traq.DisplayLabel(target),
 		Limit:      opts.Limit,
-		Offset:     opts.Offset,
-		Order:      opts.Order,
 		Msgs:       msgs,
 		Unread:     unread,
 		UnreadOnly: opts.UnreadOnly,

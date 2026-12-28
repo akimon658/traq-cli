@@ -54,7 +54,6 @@ type Client interface {
 // MessageQuery はチャンネルメッセージ取得のパラメータ。
 type MessageQuery struct {
 	Limit     int32
-	Offset    int32
 	Since     optional.Option[time.Time]
 	Until     optional.Option[time.Time]
 	Inclusive bool
