@@ -24,7 +24,7 @@ nix profile add github:akimon658/traq-cli
 nix run github:akimon658/traq-cli -- --help
 ```
 
-Nix flake と Home Manager を使う場合は、本体とあわせて同梱のスキルも `~/.agents/skills/traq-cli` などに宣言的に配置できます。
+Nix flake と Home Manager を使う場合は、本体とあわせてスキルも管理することができます。
 
 ```nix
 # flake.nix
@@ -36,11 +36,12 @@ Nix flake と Home Manager を使う場合は、本体とあわせて同梱の�
 ```nix
 # home.nix (inputs を受け取る構成)
 { pkgs, inputs, ... }:
+let
+  traq-cli = inputs.traq-cli.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
 {
-  home.packages = [
-    inputs.traq-cli.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ];
-  home.file.".agents/skills/traq-cli".source = "${inputs.traq-cli}/skills/traq-cli";
+  home.packages = [ traq-cli ];
+  home.file.".agents/skills/traq-cli".source = "${traq-cli}/share/skills/traq-cli/traq-cli";
 }
 ```
 

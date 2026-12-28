@@ -19,10 +19,12 @@
               ./go.sum
               ./cmd
               ./internal
+              ./skills
             ];
           };
           subPackages = [ "cmd/traq" ];
           vendorHash = "sha256-FoLyPZACyoQvkIgN5GBccvL4cg/RwcqMKyeoautIPmM=";
+          nativeBuildInputs = [ pkgs.installAgentSkills ];
           checkFlags = [ "-short" ];
           meta = with pkgs.lib; {
             description = "CLI tool for traQ";
