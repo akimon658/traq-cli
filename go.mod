@@ -13,7 +13,7 @@ require (
 	github.com/traPtitech/go-traq v0.0.0-20261116104459-4133eadfad06
 	github.com/traPtitech/traq-flavored-markdown/packages/plugins/traq/go v0.3.0
 	github.com/traPtitech/traq-flavored-markdown/packages/sdk/go v0.3.0
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	go.uber.org/mock v0.6.0
 	golang.org/x/sync v0.25.0
 )
