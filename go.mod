@@ -11,7 +11,7 @@ require (
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/compose v0.45.0
 	github.com/traPtitech/go-traq v0.0.0-20261116104459-4133eadfad06
-	github.com/traPtitech/traq-flavored-markdown/packages/plugins/traq/go v0.3.0
+	github.com/traPtitech/traq-flavored-markdown/packages/plugins/traq/go v0.4.7
 	github.com/traPtitech/traq-flavored-markdown/packages/sdk/go v0.3.0
 	github.com/zalando/go-keyring v0.2.8
 	go.uber.org/mock v0.6.0
@@ -121,7 +121,7 @@ require (
 	github.com/tonistiigi/go-csvvalue v0.0.0-20240814133006-030d3b2625d0 // indirect
 	github.com/tonistiigi/units v0.0.0-20180711220420-6950e57a87ea // indirect
 	github.com/tonistiigi/vt100 v0.0.0-20240514184818-90bafcd6abab // indirect
-	github.com/traPtitech/traq-flavored-markdown/packages/core/go v0.3.0 // indirect
+	github.com/traPtitech/traq-flavored-markdown/packages/core/go v0.4.7 // indirect
 	github.com/traPtitech/traq-flavored-markdown/packages/plugins/commonmark/go v0.3.0 // indirect
 	github.com/traPtitech/traq-flavored-markdown/packages/plugins/extensions/go v0.3.0 // indirect
 	github.com/xhit/go-str2duration/v2 v2.1.0 // indirect
