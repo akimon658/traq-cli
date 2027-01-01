@@ -46,7 +46,7 @@ services:
       start_period: 30s
 
   mariadb:
-    image: mariadb:10.11.19@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+    image: mariadb:10.11.20@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
     environment:
       MYSQL_ROOT_PASSWORD: password
       MYSQL_DATABASE: traq
